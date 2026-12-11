@@ -2569,3 +2569,52 @@ setTimeout(() => {
         updateCampaignInfo();
     }
 }, 500);
+
+// --- CSP Wave-2: delegated actions (formerly inline on* handlers) ---
+// Static HTML buttons carry data-csp-event + data-action="call:<fn>[|expr]"
+// (+ data-arg for a literal string/number). One document listener per event
+// type resolves the global at click time, preserving late binding.
+window.closeLoadDialog = closeLoadDialog;
+window.closeSaveDialog = closeSaveDialog;
+window.toggleMetadataWindow = toggleMetadataWindow;
+window.saveMetadata = saveMetadata;
+window.confirmSave = confirmSave;
+
+function _cspResolveCall(spec, el, event) {
+    const bar = spec.indexOf('|');
+    const fnName = bar >= 0 ? spec.slice(0, bar) : spec;
+    const expr = bar >= 0 ? spec.slice(bar + 1) : null;
+    let fn = null;
+    if (fnName.startsWith('window.')) {
+        const key = fnName.slice('window.'.length);
+        fn = window[key];
+    } else {
+        fn = window[fnName];
+    }
+    if (typeof fn !== 'function') {
+        console.warn(`[CampaignEditor CSP] handler not found: ${fnName}`);
+        return;
+    }
+    let arg;
+    if (expr === 'event') arg = event;
+    else if (expr === 'this.value') arg = el.value;
+    else if (expr === 'this.checked') arg = el.checked;
+    else if (el.dataset.arg !== undefined) {
+        arg = /^-?\d+(\.\d+)?$/.test(el.dataset.arg) ? Number(el.dataset.arg) : el.dataset.arg;
+    }
+    if (fnName === 'hideToast') {
+        const toast = document.getElementById('validation-toast');
+        if (toast) toast.style.display = 'none';
+        return;
+    }
+    fn(arg);
+}
+
+['click', 'change', 'keyup', 'input'].forEach((evName) => {
+    document.addEventListener(evName, (e) => {
+        const el = e.target.closest && e.target.closest('[data-action^="call:"]');
+        if (!el) return;
+        if (el.dataset.cspEvent && el.dataset.cspEvent !== 'on' + evName) return;
+        _cspResolveCall(el.dataset.action.slice('call:'.length), el, e);
+    });
+});
