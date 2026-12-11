@@ -998,9 +998,13 @@ function updateLightsList() {
         <div style="display:flex; align-items:center; gap:5px; padding:4px; background:#111; margin-bottom:2px; border-left:3px solid ${_escapeHtml(l.color)};">
             <span style="width:14px; height:14px; background:${_escapeHtml(l.color)}; border-radius:50%;"></span>
             <span style="flex:1; font-size:10px; color:#aaa;">${_escapeHtml(l.type)} (${_escapeHtml(l.x)},${_escapeHtml(l.y)})</span>
-            <button onclick="removeLight(${l.id})" style="background:none; border:none; color:#666; cursor:pointer; font-size:10px;">✕</button>
+            <button data-action="remove-light" data-id="${_escapeHtml(l.id)}" style="background:none; border:none; color:#666; cursor:pointer; font-size:10px;">✕</button>
         </div>
     `).join('');
+
+    list.querySelectorAll('[data-action="remove-light"]').forEach(btn => {
+        btn.addEventListener('click', () => removeLight(Number(btn.dataset.id)));
+    });
 }
 
 // Sync lights to FX system (after loading level)
@@ -1587,9 +1591,11 @@ function updateLayerList() {
         div.innerHTML = `
             <div style="width:10px; height:10px; background:${i === state.activeLayer ? 'var(--accent)' : '#444'};"></div>
             <span style="font-size:12px; color:#fff;">LAYER ${i}</span>
-            ${i > 0 ? `<i class="fas fa-trash" style="margin-left:auto; color:#666; cursor:pointer;" onclick="removeLayer(${i})"></i>` : ''}
+            ${i > 0 ? `<i class="fas fa-trash" style="margin-left:auto; color:#666; cursor:pointer;" data-action="remove-layer" data-index="${i}"></i>` : ''}
         `;
         div.onclick = () => selectLayer(i);
+        const trash = div.querySelector('[data-action="remove-layer"]');
+        if (trash) trash.addEventListener('click', (e) => { e.stopPropagation(); removeLayer(i); });
         list.appendChild(div);
     }
 }
@@ -2026,12 +2032,14 @@ window.refreshWorldsList = async () => {
                     <div class="asset-meta">WORLD</div>
                 </div>
                 <div class="asset-actions">
-                    <button class="action-btn" title="Delete World" onclick="deleteWorld(${_jsArg(f)}, event)">
+                    <button class="action-btn" title="Delete World" data-action="delete-world" data-file="${_escapeHtml(f)}">
                         <i class="fas fa-trash"></i>
                     </button>
                 </div>
             `;
             card.onclick = () => loadWorld(f);
+            const delBtn = card.querySelector('[data-action="delete-world"]');
+            if (delBtn) delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteWorld(f, e); });
             list.appendChild(card);
         });
     } catch(e) { 

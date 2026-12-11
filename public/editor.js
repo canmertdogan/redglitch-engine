@@ -1800,22 +1800,34 @@ class WorldEditor {
             for (let i = map.layers.length - 1; i >= 0; i--) {
                 const props = map.layerProps[i] || { visible: true, locked: false, name: `Layer ${i}` };
                 const isActive = (i === editorState.activeLayer);
-                
+
                 const div = document.createElement('div');
                 div.className = `layer-item ${isActive ? 'active' : ''}`;
                 div.innerHTML = `
-                    <div class="layer-vis ${props.visible ? '' : 'hidden'}" onclick="event.stopPropagation(); toggleLayerVis(${i})">
+                    <div class="layer-vis ${props.visible ? '' : 'hidden'}" data-action="layer-vis" data-index="${i}">
                         <i class="fas fa-eye${props.visible ? '' : '-slash'}"></i>
                     </div>
-                    <div class="layer-name" onclick="selectLayer(${i})">
+                    <div class="layer-name" data-action="layer-select" data-index="${i}">
                         ${escapeHtml(props.name || ('Layer ' + i))}
                     </div>
                     <div class="layer-controls">
-                        <div class="layer-btn" onclick="event.stopPropagation(); removeLayer()"><i class="fas fa-trash"></i></div>
+                        <div class="layer-btn" data-action="layer-remove"><i class="fas fa-trash"></i></div>
                     </div>
                 `;
                 list.appendChild(div);
             }
+
+            // Delegated layer controls (no inline handlers / CSP-safe).
+            list.querySelectorAll('[data-action]').forEach(el => {
+                el.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    const action = el.dataset.action;
+                    const index = Number(el.dataset.index);
+                    if (action === 'layer-vis' && Number.isInteger(index)) toggleLayerVis(index);
+                    else if (action === 'layer-select' && Number.isInteger(index)) selectLayer(index);
+                    else if (action === 'layer-remove') removeLayer();
+                });
+            });
         }
         window.updateLayerList = updateLayerList;
         
