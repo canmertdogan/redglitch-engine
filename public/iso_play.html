@@ -3,37 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws: http:; img-src 'self' data: blob:;">
     <title>Redglitch IsoPixel Game</title>
     <script src="/ai/error-watcher.js"></script>
     <link href="fonts/fonts.css" rel="stylesheet">
-    <style>
-        body {
-            margin: 0;
-            background: #000;
-            color: #fff;
-            overflow: hidden;
-            font-family: 'VT323', monospace;
-        }
-        canvas {
-            display: block;
-        }
-        #ui-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-        }
-        .hud-text {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            color: #ff0000;
-            font-size: 20px;
-            text-shadow: 1px 1px 0 #000;
-        }
-    </style>
+    <link rel="stylesheet" href="iso_play.css">
 </head>
 <body>
     <canvas id="gameCanvas"></canvas>
@@ -52,69 +26,10 @@
         </div>
     </div>
 
-    <style>
-        #loading-screen {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: #111;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-            transition: opacity 0.5s;
-        }
-        .loading-content {
-            text-align: center;
-            width: 300px;
-        }
-        .loading-content h1 {
-            color: #ff0000;
-            margin-bottom: 20px;
-            font-size: 24px;
-        }
-        #loading-bar-container {
-            width: 100%;
-            height: 10px;
-            background: #333;
-            border: 2px solid #555;
-            margin-bottom: 10px;
-        }
-        #loading-bar {
-            width: 0%;
-            height: 100%;
-            background: #ff0000;
-            transition: width 0.1s;
-        }
-        #loading-text {
-            color: #888;
-            font-size: 14px;
-        }
-        .hidden {
-            opacity: 0;
-            pointer-events: none;
-        }
-    </style>
+    
 
     <!-- Bootstrap: seed a default map so direct page loads always render something -->
-    <script>
-        window.__mapBootstrap = (async () => {
-            const hasMap = sessionStorage.getItem('redglitch_playtest_data') || 
-                           sessionStorage.getItem('redglitch_playtest_map');
-            if (!hasMap) {
-                try {
-                    const res = await fetch('dunyalar/iso_world_1.json');
-                    if (res.ok) {
-                        const data = await res.text();
-                        sessionStorage.setItem('redglitch_playtest_data', data);
-                        console.log('[Bootstrap] Loaded iso_world_1.json as default map');
-                    }
-                } catch(e) {
-                    console.warn('[Bootstrap] Could not pre-load default map:', e);
-                }
-            }
-        })();
-    </script>
+    <script src="iso_play-a.js"></script>
 
     <!-- Sprites (shared with 2D engine for caterpillar worm) -->
     <script src="engines/rpg-topdown/sprites.js"></script>
@@ -136,12 +51,6 @@
     <script src="shared/WorldTilesetLoader.js"></script>
     <script src="shared/AchievementSystem.js"></script>
     <script src="engines/iso-pixel/main.js"></script>
-    <script>
-        window.addEventListener('message', (e) => {
-            if (e.data && e.data.type === 'redglitch:runtime-pause-toggle' && window.game && typeof window.game.togglePause === 'function') {
-                window.game.togglePause();
-            }
-        });
-    </script>
+    <script src="iso_play-b.js"></script>
 </body>
 </html>

@@ -4,7 +4,16 @@ const config = require('../config');
 // drops 'unsafe-inline'; every other page keeps the permissive default
 // until it is extracted the same way. Keep this list + the page <meta> in
 // sync — scripts/__tests__/csp-pilot.test.js guards both.
-const STRICT_SCRIPT_CSP_PAGES = new Set(['/campaign_runtime.html', '/campaign_editor.html', '/tools.html', '/iso_editor.html', '/algorithm_editor.html', '/menu_editor.html', '/editor.html']);
+const STRICT_SCRIPT_CSP_PAGES = new Set([
+    '/campaign_runtime.html', '/campaign_editor.html', '/tools.html', '/iso_editor.html',
+    '/algorithm_editor.html', '/menu_editor.html', '/editor.html',
+    // Wave-2 batch A (small/simple pages + extraction-only pages)
+    '/logic_editor.html', '/item_editor.html', '/achievements_editor.html', '/input_editor.html',
+    '/skill_editor.html', '/fx_editor.html', '/dialogue_editor.html', '/campaign_browser.html',
+    '/pixel_editor.html', '/character_editor.html', '/background_editor.html', '/quest_editor.html',
+    '/daw.html', '/index.html', '/console.html', '/iso_play.html', '/splash.html',
+    '/credits.html', '/campaign_launcher.html', '/docs.html',
+]);
 const STRICT_SCRIPT_CSP =
     "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
 

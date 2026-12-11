@@ -69,6 +69,27 @@ const MIGRATED_PAGES = [
     { page: 'algorithm_editor.html', scripts: ['editors/algorithm/index.js', 'editors/algorithm/AlgorithmStudio.js'] },
     { page: 'menu_editor.html', scripts: ['menu_editor.js'] },
     { page: 'editor.html', scripts: ['editor.js', 'editor_layout.js'] },
+    // Wave-2 batch A
+    { page: 'logic_editor.html', minCalls: 3, scripts: ['logic_editor.js'] },
+    { page: 'item_editor.html', minCalls: 3, scripts: ['item_editor.js'] },
+    { page: 'achievements_editor.html', minCalls: 3, scripts: ['achievements_editor.js'] },
+    { page: 'input_editor.html', minCalls: 2, scripts: ['input_editor.js'] },
+    { page: 'skill_editor.html', minCalls: 5, scripts: ['skill_editor.js'] },
+    { page: 'fx_editor.html', minCalls: 5, scripts: ['fx_editor.js'] },
+    { page: 'dialogue_editor.html', minCalls: 6, scripts: ['dialogue_editor.js'] },
+    { page: 'campaign_browser.html', minCalls: 6, scripts: ['campaign_browser.js'] },
+    { page: 'pixel_editor.html', minCalls: 9, scripts: ['pixel_editor.js'] },
+    { page: 'character_editor.html', minCalls: 15, scripts: ['character_editor.js'] },
+    { page: 'background_editor.html', minCalls: 15, scripts: ['background_editor.js'] },
+    { page: 'quest_editor.html', minCalls: 13, scripts: ['quest_editor.js'] },
+    { page: 'daw.html', minCalls: 1, scripts: ['daw.js'] },
+    { page: 'index.html', scripts: ['index-terminal.js'], minCalls: 0 },
+    { page: 'console.html', scripts: ['console.js'], minCalls: 0 },
+    { page: 'iso_play.html', scripts: ['iso_play-a.js', 'iso_play-b.js'], minCalls: 0 },
+    { page: 'splash.html', scripts: ['splash.js'], minCalls: 0 },
+    { page: 'credits.html', scripts: ['credits.js'], minCalls: 0 },
+    { page: 'campaign_launcher.html', scripts: ['campaign_launcher.js'], minCalls: 0 },
+    { page: 'docs.html', scripts: ['docs.js'], minCalls: 0 },
 ];
 
 function definedGlobals(files) {
@@ -79,19 +100,24 @@ function definedGlobals(files) {
         for (const m of code.matchAll(/function\s+(\w+)\s*\(/g)) names.add(m[1]);
         for (const m of code.matchAll(/(?:const|let|var)\s+(\w+)\s*=/g)) names.add(m[1]);
     }
-    // Class methods (e.g. studio.save): when any loaded script publishes
-    // `window.studio`, collect `studio.<method>` from class bodies across
-    // all loaded scripts (assignment and class may live in different files).
-    if (codes.some(c => /window\.studio\s*=\s*new\s+/.test(c))) {
+    // Class methods (e.g. studio.save, editor.update): when any loaded
+    // script publishes `window.<name> = new X()`, collect `<name>.<method>`
+    // from class bodies across all loaded scripts (assignment and class
+    // may live in different files; methods may be 2- or 4-space indented).
+    const roots = new Set();
+    for (const code of codes) {
+        for (const m of code.matchAll(/window\.(\w+)\s*=\s*new\s+/g)) roots.add(m[1]);
+    }
+    for (const root of roots) {
         for (const code of codes) {
-            for (const m of code.matchAll(/^\s{4}(?:async\s+)?(\w+)\s*\([^)]*\)\s*\{/gm)) names.add('studio.' + m[1]);
-            for (const m of code.matchAll(/^\s{4}(\w+)\s*=\s*(?:async\s*)?(?:function|\()/gm)) names.add('studio.' + m[1]);
+            for (const m of code.matchAll(/^\s{2,4}(?:async\s+)?(\w+)\s*\([^)]*\)\s*(?:\{|=)/gm)) names.add(root + '.' + m[1]);
+            for (const m of code.matchAll(/^\s{2,4}(\w+)\s*=\s*(?:async\s*)?(?:function|\()/gm)) names.add(root + '.' + m[1]);
         }
     }
     return names;
 }
 
-for (const { page, scripts } of MIGRATED_PAGES) {
+for (const { page, scripts, minCalls } of MIGRATED_PAGES) {
     test(`${page}: CSP invariants (Wave-2 rollout)`, () => {
         const html = fs.readFileSync(path.join(ROOT, 'public', page), 'utf8');
         assert.doesNotMatch(html, /\son[a-z]+\s*=\s*["']/i, `${page}: inline handler found`);
@@ -108,11 +134,11 @@ for (const { page, scripts } of MIGRATED_PAGES) {
 
         const globals = definedGlobals(scripts.map(s => path.join(ROOT, 'public', s)));
         const calls = [...html.matchAll(/data-action="call:([^"|]+)(?:\|[^"]*)?"/g)].map(m => m[1]);
-        assert.ok(calls.length >= 40, `${page}: expected >=40 delegated calls, got ${calls.length}`);
+        assert.ok(calls.length >= (minCalls ?? 40), `${page}: expected >=${minCalls ?? 40} delegated calls, got ${calls.length}`);
         const SPECIALS = new Set(['hideToast', 'electronMinimize', 'electronMaximize', 'electronDevTools',
             'kaiToggleMode', 'kaiSetModel', 'toggleRightDevops', 'openToolById', 'openLauncher',
-            'openCredits', 'openSettingsTool', 'openDocsTool', 'goDashboard', 'clickBtnClear',
-            'clickBtnResize', 'clickBtnSaveAs', 'clickBtnSaveServer', 'clickShowCollision',
+            'openCredits', 'openSettingsTool', 'openDocsTool', 'goDashboard', 'goTools', 'clickBtnClear',
+            'clickBtnResize', 'clickBtnSaveAs', 'clickBtnSaveServer', 'clickShowCollision', 'clickFileInput',
             'clickShowGrid', 'resetZoomEditor', 'newMapConfirm', 'setFillRect', 'syncLightRadius',
             'syncLightIntensity', 'clearConsoleLog']);
         for (const fn of [...new Set(calls)]) {
@@ -134,5 +160,5 @@ test('securityHeaders: strict script CSP covers every migrated page', () => {
     for (const { page } of MIGRATED_PAGES) {
         assert.doesNotMatch(cspFor('/' + page), /script-src[^;]*'unsafe-inline'/, `${page} header allows inline`);
     }
-    assert.match(cspFor('/dashboard.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
+    assert.match(cspFor('/behavior_editor.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
 });

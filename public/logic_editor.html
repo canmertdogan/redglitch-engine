@@ -3,98 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws: http:; img-src 'self' data: blob:;">
     <title>redglitch LOGIC STUDIO</title>
     <link href="fonts/fonts.css" rel="stylesheet">
-    <style>
-        :root {
-            --bg-darker: #05050a;
-            --bg-panel: #111;
-            --accent: #ff0000;
-            --text: #40e0d0;
-            --gold: #ff0000;
-        }
-        body {
-            background-color: var(--bg-darker);
-            color: var(--text);
-            font-family: 'VT323', monospace;
-            margin: 0; display: flex; height: 100vh; overflow: hidden;
-            font-size: 18px;
-        }
-        
-        #sidebar {
-            width: 280px; background: #111;
-            border-right: 3px solid var(--gold);
-            display: flex; flex-direction: column;
-            z-index: 100;
-            box-shadow: 5px 0 15px rgba(0,0,0,0.8);
-        }
-        #sidebar-header { 
-            padding: 20px; background: #000; border-bottom: 3px solid var(--gold); 
-            color: var(--gold); font-size: 2rem; text-align: center;
-            text-shadow: 2px 2px 0 #000;
-        }
-
-        #blockly-container { flex-grow: 1; position: relative; background: #000; }
-        #blockly-div { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-
-        .control-group { padding: 15px; border-bottom: 1px solid #333; }
-        
-        button {
-            width: 100%; padding: 12px; margin-bottom: 10px;
-            background: #222; color: var(--text); border: 2px solid #444;
-            cursor: pointer; font-family: 'VT323', monospace; font-size: 1.3rem;
-            text-transform: uppercase;
-            box-shadow: 0 4px 0 #000;
-        }
-        button:hover { background: var(--gold); color: #000; border-color: #fff; }
-        button:active { transform: translateY(2px); box-shadow: 0 2px 0 #000; }
-
-        input {
-            width: 100%; background: #000; border: 2px solid #444; color: var(--gold);
-            padding: 8px; font-family: inherit; font-size: 1.1rem; outline: none;
-            box-sizing: border-box; margin-top: 5px;
-        }
-        input:focus { border-color: var(--gold); }
-
-        /* --- BLOCKLY THEME OVERRIDES --- */
-        .blocklyTreeLabel { 
-            font-family: 'VT323', monospace !important; 
-            font-size: 20px !important; 
-            color: #888 !important;
-            text-transform: uppercase;
-        }
-        .blocklyTreeRow.blocklyTreeSelected .blocklyTreeLabel {
-            color: var(--gold) !important;
-        }
-        .blocklyTreeRow:not(.blocklyTreeSelected):hover {
-            background-color: #222 !important;
-        }
-        .blocklyTreeRow {
-            padding: 8px 10px !important;
-            margin-bottom: 2px !important;
-            border: none !important;
-        }
-        .blocklyToolboxDiv {
-            background-color: #111 !important;
-            border-right: 1px solid #333 !important;
-            width: 140px !important;
-        }
-        .blocklyFlyoutBackground {
-            fill: #0a0a0a !important;
-            fill-opacity: 0.95 !important;
-        }
-        .blocklyMainBackground {
-            stroke: #222 !important;
-            stroke-width: 1 !important;
-        }
-        .blocklyScrollbarHandle {
-            fill: #333 !important;
-        }
-        .blocklyText {
-            font-family: 'VT323', monospace !important;
-            font-size: 16px !important;
-        }
-    </style>
+    <link rel="stylesheet" href="logic_editor.css">
 </head>
 <body>
 
@@ -105,9 +17,9 @@
             <input type="text" id="logic-name" value="global_logic">
         </div>
         <div class="control-group">
-            <button onclick="saveLogic()" style="background:var(--gold); color:#000; border-color:#fff;">💾 SAVE LOGIC</button>
-            <button onclick="generateJS()">🔍 VIEW CODE</button>
-            <button onclick="clearWorkspace()" style="border-color:#e74c3c; color:#e74c3c;">🗑 CLEAR ALL</button>
+            <button data-csp-event="onclick" data-action="call:saveLogic" style="background:var(--gold); color:#000; border-color:#fff;">💾 SAVE LOGIC</button>
+            <button data-csp-event="onclick" data-action="call:generateJS">🔍 VIEW CODE</button>
+            <button data-csp-event="onclick" data-action="call:clearWorkspace" style="border-color:#e74c3c; color:#e74c3c;">🗑 CLEAR ALL</button>
         </div>
         <div style="flex-grow:1; padding:20px; font-size:1.1rem; color:#555; line-height:1.2;">
             DRAG BLOCKS TO DEFINE GAME BEHAVIOR.<br><br>
