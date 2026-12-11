@@ -14,8 +14,10 @@
     var RUNTIME_NODE_TYPES = ['start','level','branch','if-statement','reward','variable','dialogue','cutscene','wait','random','quest','battle'];
     var EDITOR_NODE_TYPES = ['group','comment','note'];
     var SUGAR_NODE_TYPES = ['hub','exploration','challenge-mode','boss-rush'];
-    var UNWIRED_NODE_TYPES = ['mini-game'];
-    var ALL_KNOWN_NODE_TYPES = RUNTIME_NODE_TYPES.concat(EDITOR_NODE_TYPES, SUGAR_NODE_TYPES, UNWIRED_NODE_TYPES);
+    // 'mini-game' was removed in Wave-2 (no runtime host ever shipped):
+    // it is deliberately NOT known here, so legacy nodes fail shape
+    // validation as unknown types instead of passing as reserved-but-dead.
+    var ALL_KNOWN_NODE_TYPES = RUNTIME_NODE_TYPES.concat(EDITOR_NODE_TYPES, SUGAR_NODE_TYPES);
     var VALID_ENGINE_TYPES = ['rpg-topdown','iso-pixel','platformer-2d','unified-3d','topdown-3d','fps-3d','platformer-3d'];
     var VALID_3D_MODES = ['fps-3d','topdown-3d','platformer-3d'];
     function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -96,7 +98,6 @@
         RUNTIME_NODE_TYPES: RUNTIME_NODE_TYPES,
         EDITOR_NODE_TYPES: EDITOR_NODE_TYPES,
         SUGAR_NODE_TYPES: SUGAR_NODE_TYPES,
-        UNWIRED_NODE_TYPES: UNWIRED_NODE_TYPES,
         ALL_KNOWN_NODE_TYPES: ALL_KNOWN_NODE_TYPES,
         VALID_ENGINE_TYPES: VALID_ENGINE_TYPES,
         VALID_3D_MODES: VALID_3D_MODES,

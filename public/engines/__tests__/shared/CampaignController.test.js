@@ -114,6 +114,18 @@ test('battle node spawns via adapter spawn API and continues', async () => {
     assert.ok(cc.completedNodes.has('b'));
 });
 
+test('legacy mini-game node hits the loud default case and flow continues', async () => {
+    const cc = makeController(createSandbox());
+    cc.campaignData = [
+        { id: 's', type: 'start', next: 'm' },
+        { id: 'm', type: 'mini-game', next: 'end' },
+        { id: 'end', type: 'variable', flag: 'done', value: 'true' },
+    ];
+    await cc.processNode('m');
+    assert.ok(cc.completedNodes.has('m'));
+    assert.equal(cc.variables.done, true);
+});
+
 test('unknown node id fails loudly instead of throwing', async () => {
     const cc = makeController(createSandbox());
     cc.campaignData = [{ id: 's', type: 'start' }];

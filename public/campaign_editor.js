@@ -5,13 +5,11 @@ const _escapeHtml = window.escapeHtml || function (s) { return String(s == null 
 // Integration system references
 let eventBus, projectState, assetManager;
 
-// Node types that have no runtime handler. 'hub'/'exploration'/
-// 'challenge-mode'/'boss-rush' are sugar: they expand to plain level nodes
-// at save time (see expandSugarNodes), so they never reach disk as-is.
-// 'mini-game' has no runtime handler. It is no longer offered in the
-// creation palette; legacy nodes are flagged NOT WIRED here and error in
-// CampaignValidator (the controller skips them loudly at runtime).
-const UNWIRED_NODE_TYPES = new Set(['mini-game']);
+// 'hub'/'exploration'/'challenge-mode'/'boss-rush' are sugar: they expand
+// to plain level nodes at save time (see expandSugarNodes), so they never
+// reach disk as-is. 'mini-game' was removed in Wave-2 (no runtime host):
+// it is not creatable here, and legacy nodes fail validation as unknown
+// types (CampaignFormat no longer lists it as known).
 const SUGAR_NODE_TYPES = new Set(['hub', 'exploration', 'challenge-mode', 'boss-rush']);
 
 /** Deep-link support: campaign_editor.html?campaign=<id> loads that campaign on start. */
@@ -471,13 +469,9 @@ class CampaignEditor {
                 engineBadge = `<span class="engine-badge ${node.engineType}">${engineNames[node.engineType] || 'UNK'}</span>`;
             }
 
-            const unwiredBadge = UNWIRED_NODE_TYPES.has(node.type)
-                ? `<span class="engine-badge" style="background:#3a2a00;color:#ffb300;border:1px solid #ffb300;" title="This node type has no runtime handler yet - it will be skipped when the campaign plays.">&#9888; NOT WIRED</span>`
-                : '';
-
             div.innerHTML = `
                 <div class="node-header" style="color:${color}; border-bottom-color:${color}">
-                    <span><i class="fas fa-${icon}"></i> ${_escapeHtml(node.type.toUpperCase())}${engineBadge}${unwiredBadge}</span>
+                    <span><i class="fas fa-${icon}"></i> ${_escapeHtml(node.type.toUpperCase())}${engineBadge}</span>
                 </div>
                 <div class="node-body">
                     ${_escapeHtml(this.getNodeLabel(node))}
@@ -856,7 +850,6 @@ class CampaignEditor {
         if (node.type === 'random') return `${node.chance || 50}% Chance`;
         
         // Advanced node types
-        if (node.type === 'mini-game') return node.name || node.gameType || 'Mini-Game';
         if (node.type === 'hub') return node.name || 'Hub Area';
         if (node.type === 'challenge-mode') return node.name || `${node.challengeType || 'Challenge'}`;
         if (node.type === 'boss-rush') return node.name || `${(node.bossLevels || []).length} Bosses`;
@@ -1071,13 +1064,6 @@ class CampaignEditor {
 
         const node = this.nodes.find(n => n.id === this.selection);
         if (!node) return;
-
-        if (UNWIRED_NODE_TYPES.has(node.type)) {
-            const warning = document.createElement('div');
-            warning.style.cssText = 'background:#3a2a00;color:#ffb300;border:1px solid #ffb300;padding:8px 10px;margin-bottom:12px;font-size:0.85rem;line-height:1.4;';
-            warning.innerHTML = '<i class="fas fa-exclamation-triangle"></i> This node type has no runtime handler yet. Fields below can be configured and saved, but the campaign flow will just skip through this node when played.';
-            ins.appendChild(warning);
-        }
 
         const createInput = (label, key, type='text', options=null) => {
             const wrap = document.createElement('div');
@@ -1331,25 +1317,7 @@ class CampaignEditor {
             if (node.type === 'wait') createInput("Duration (sec)", "duration", "number");
             if (node.type === 'random') createInput("Chance (%)", "chance", "number");
             
-            // Advanced node types
-            if (node.type === 'mini-game') {
-                createInput("Game Type", "gameType", "select", [
-                    { val: 'challenge', label: 'Challenge' },
-                    { val: 'puzzle', label: 'Puzzle' },
-                    { val: 'reflex', label: 'Reflex' },
-                    { val: 'memory', label: 'Memory' }
-                ]);
-                createInput("Engine Type", "engineType", "select", [
-                    { val: 'rpg-topdown', label: 'RPG Top-Down' },
-                    { val: 'iso-pixel', label: 'Isometric Pixel' },
-                    { val: 'platformer-2d', label: 'Platformer 2D' }
-                ]);
-                createInput("Level File", "levelId");
-                createInput("Time Limit (sec)", "timeLimit", "number");
-                createInput("Score Target", "scoreTarget", "number");
-                createInput("Restore State After", "restoreStateAfter", "checkbox");
-            }
-            
+            // Advanced node types ('mini-game' removed in Wave-2 — no host)
             if (node.type === 'hub') {
                 createInput("Engine Type", "engineType", "select", [
                     { val: 'rpg-topdown', label: 'RPG Top-Down' },

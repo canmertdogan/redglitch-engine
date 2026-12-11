@@ -63,6 +63,15 @@ test('validateCampaignShape — flags duplicates, unknown types, bad engines', (
     assert.ok(problems.some(p => p.includes('missing levelId')));
 });
 
+test('validateCampaignShape — mini-game is no longer a known type (Wave-2 removal)', () => {
+    assert.equal(CampaignFormat.UNWIRED_NODE_TYPES, undefined);
+    assert.ok(!CampaignFormat.ALL_KNOWN_NODE_TYPES.includes('mini-game'));
+    const problems = CampaignFormat.validateCampaignShape({
+        nodes: [{ id: 'm', type: 'mini-game' }],
+    });
+    assert.ok(problems.some(p => p.includes('unknown type')), problems.join('; '));
+});
+
 test('validateCampaignShape — clean campaign passes', () => {
     const problems = CampaignFormat.validateCampaignShape({
         nodes: [

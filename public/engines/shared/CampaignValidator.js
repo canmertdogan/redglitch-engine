@@ -278,9 +278,8 @@ class CampaignValidator {
                     this._warn(node.id || null, 'BATTLE_NO_ENEMIES', `Battle node '${node.id}' has no enemies configured`);
                 }
             }
-            if (node.type === 'mini-game') {
-                this._error(node.id || null, 'UNWIRED_NODE_TYPE', `Node '${node.id}' type 'mini-game' has no runtime handler (will be skipped)`);
-            }
+            // 'mini-game' was removed (Wave-2): legacy nodes are caught by
+            // the unknown-type rule in _validateNodeStructure, no special case.
             if (node.type === 'quest' && !node.questId) {
                 this._warn(node.id || null, 'QUEST_MISSING_ID', `Quest node '${node.id}' missing questId`);
             }
