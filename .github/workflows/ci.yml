@@ -24,6 +24,7 @@ jobs:
       - run: npm run test:engines
       - run: npm run test:studio
       - run: npm run tools:audit
+      - run: npm run lockstep:check
 
   studio-build:
     runs-on: ubuntu-latest
@@ -53,3 +54,19 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libgbm1 libnss3 libasound2 libxss1
       - run: npm ci
       - run: xvfb-run -a node scripts/smoke-tools.mjs --ci
+
+  # Python AI backend (FastAPI/llama-cpp). The checked-in backend/venv is
+  # stale (Python 3.9), so CI installs a lightweight subset (no llama-cpp /
+  # sentence-transformers) sufficient for the route tests in backend/tests.
+  # Informational until the venv story is rebuilt: failures surface in the
+  # job log without blocking the Node matrix.
+  backend:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install fastapi uvicorn pydantic httpx anyio pytest pytest-anyio python-multipart watchdog numpy requests psutil websockets
+      - run: cd backend && python -m pytest -q

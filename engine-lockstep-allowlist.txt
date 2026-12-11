@@ -57,3 +57,42 @@
 # My Awesome Game:shared/ItemDefinitions.js
 # My Awesome Game:shared/PlatformerAdapter.js
 
+
+# Campaign subsystem stabilization (2026) — sync fixed controller/validator/system
+One:shared/CampaignController.js
+One:shared/CampaignValidator.js
+One:rpg-topdown/campaignSystem.js
+__manual_test:shared/CampaignController.js
+__manual_test:shared/CampaignValidator.js
+__manual_test:rpg-topdown/campaignSystem.js
+
+# Post-hardening sync (2026-12-11): EntitySystem3D id fix + serializer/Save3D fixes
+One:3d/systems/EntitySystem3D.js
+One:shared/CrossEngineSerializer.js
+One:shared/Save3D.js
+One:shared/IsoPixelAdapter.js
+__manual_test:3d/systems/EntitySystem3D.js
+__manual_test:3d/systems/FPS3DStrategy.js
+__manual_test:iso-pixel/IsoCombatSystem.js
+__manual_test:iso-pixel/main.js
+__manual_test:platformer-2d/main.js
+__manual_test:platformer-2d/renderer.js
+__manual_test:rpg-topdown/Core.js
+__manual_test:rpg-topdown/Entities.js
+__manual_test:rpg-topdown/MenuSystem.js
+__manual_test:rpg-topdown/fxSystem.js
+__manual_test:rpg-topdown/mapSystem.js
+__manual_test:shared/CrossEngineSerializer.js
+__manual_test:shared/GameHUD.js
+__manual_test:shared/IsoPixelAdapter.js
+__manual_test:shared/Renderer3D.js
+__manual_test:shared/Save3D.js
+__manual_test:shared/TopDownAdapter.js
+__manual_test:unified-3d/Game3DCore.js
+__manual_test:unified-3d/editor/Editor3DCore.js
+__manual_test:unified-3d/editor/FPSEditorPanel.js
+__manual_test:unified-3d/editor/PropLibraryPanel.js
+__manual_test:unified-3d/editor/ShaderEditorUI.js
+__manual_test:unified-3d/editor/TerrainEditorPanel.js
+__manual_test:unified-3d/editor/TopDownEditorPanel.js
+__manual_test:unified-3d/editor/panels/PropertiesPanel.js
