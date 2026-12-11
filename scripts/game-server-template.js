@@ -262,7 +262,8 @@ app.get('/api/logic/ast/:name', (req, res) => res.status(404).json({ error: 'Not
 app.get('/api/logic/:name', (req, res) => res.status(404).json({ error: 'Not available in exported game' }));
 app.get('/api/logic/js/:name', (req, res) => res.status(404).json({ error: 'Not available in exported game' }));
 app.get('/api/brains/ast/:name', (req, res) => res.status(404).json({ error: 'Not available in exported game' }));
-app.listen(PORT, () => console.log('Game running on ' + PORT));
+// Loopback only, like the studio server: exported games are played locally.
+app.listen(PORT, '127.0.0.1', () => console.log('Game running on ' + PORT));
 `;
 
 module.exports = { GAME_SERVER_SOURCE };

@@ -14,7 +14,7 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   `server/routes/__tests__/levels.test.js`, and
   `public/engines/__tests__/shared/LevelFormat.test.js`.
 - Existing suites: `npm run test:ai` (88), `npm run test:server` (102),
-  `npm run test:engines` (463, incl. tracked-level, backend-runner, and
+  `npm run test:engines` (511, incl. tracked-level, backend-runner, and
   CSP-pilot tests), `npm run test:studio` (67), `npm run tools:audit`.
 - Security residuals: shared loopback-origin helper
   (`isAllowedLoopbackOrigin`/`hasLoopbackHost`) used by the mutation guard,
@@ -32,32 +32,35 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   migration, EntitySystem3D id re-key without `const` reassignment.
 - TypeScript: `npm run typecheck` (`tsc --noEmit`) passes.
 - CI: Node matrix + `lockstep:check` gate (`--check` exit code);
-  `smoke-contracts` job gates API contracts; Python backend job
-  (`continue-on-error` until the venv rebuild is verified in that job's
-  environment, lightweight deps) plus `npm run test:backend`
-  (3 passed via `scripts/test-backend.js`, which resolves the venv
-  site-packages by glob or falls back to system `python3`; backend heavy
-  ML imports are lazy since Wave‑2 Slice A).
+  `smoke-contracts` job gates API contracts; Python backend job is now
+  **blocking** (lightweight deps, Python 3.11) after the local venv rebuild
+  verified the same dep set green (`npm run test:backend`, 3 passed via
+  `scripts/test-backend.js`; backend heavy ML imports are lazy since
+  Wave‑2 Slice A). The Electron `smoke` job remains informational
+  (`continue-on-error`) until stabilized.
 - CSP pilot (enforced): `/campaign_runtime.html` runs
   `script-src 'self' blob:` in both meta and server header — inline script
   extracted to `public/campaign_runtime.js`, styles to
   `public/campaign_runtime.css`, 15 handlers to `data-action` delegation
-  (`scripts/__tests__/csp-pilot.test.js` guards parity).
-- CSP Wave‑2 rollout (enforced, 5 more pages):
+  (`scripts/__tests__/csp-pilot.test.js` guards parity). Full rollout below.
+- CSP Wave‑2 rollout (**complete — all 43 `public/*.html` pages enforced**):
   `/campaign_editor.html`, `/tools.html`, `/iso_editor.html`,
-  `/algorithm_editor.html`, `/menu_editor.html`, `/editor.html` now run the
+  `/algorithm_editor.html`, `/menu_editor.html`, `/editor.html` (first 6),
+  then batch A (20 small/extraction pages incl. `docs.html`, `daw.html`,
+  `index.html`) and batch B (16 heavy editors incl. `dashboard.html`,
+  `behavior_editor.html`, `editor3d.html`, `asset_manager.html`) now run the
   same strict script policy (meta + header). Inline scripts/styles extracted
-  verbatim (`campaign_editor.css`, `tools-*.js`, `iso_*.js/css`,
-  `editor_*.js/css`, `algorithm_editor.css`, `menu_editor.css`); all
-  handlers converted to `data-action="call:…"` delegation (late binding,
-  `this.value/checked/event`, `data-args` JSON for multi-arg, `|then:`
-  sequences). `Studio.js` dynamic window-chrome/build-footer handlers
-  converted likewise. Algorithm edition also gained the previously-dead
-  `studio.exportJS/undo/redo/deleteSelected/clearGraph/resetView/focusStart/
-  toggleMinimap/showDocs/showAbout` implementations. Verified: parametrized
-  invariants in `csp-pilot.test.js`, live jsdom boots, Electron smoke OK
-  per page (jsdom does not execute module scripts — algorithm page verified
-  via Electron instead). Remaining pages keep `'unsafe-inline'`.
+  verbatim; ~620 handlers converted to `data-action="call:…"` delegation
+  (late binding, `this.value/checked/event`, `data-args` JSON, `|then:` /
+  `|thenClose`). `editor3d.html` keeps its inline importmap pinned by
+  `sha256-` hash (meta + header; recomputation-guarded in
+  `csp-pilot.test.js`) and its extracted module loads with `type="module"`.
+  `asset_manager` dynamic buttons use JSON `data-args` (closes the
+  path-injection XSS). Dead handlers implemented en route:
+  `editor.save`, `undo/redo` (algorithm), `openDialogueEditor`/
+  `createNewDialogue` (enemy), `LogManager.clear` (dashboard). Verified:
+  parametrized invariants in `csp-pilot.test.js` (load-aware global scan),
+  Electron smoke OK per page (jsdom does not execute module scripts).
 - Authored-level integrity (2026-12-11): all tracked levels in
   `public/dunyalar` and `projects/Default Project/dunyalar` now migrate
   clean (`migrated=0`, `validationProblems=0`); spawn/goal tiles are
@@ -83,32 +86,39 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   `CampaignFormat`, no palette/inspector surface in the editor. Legacy files
   now fail as *unknown type* (shape validator) and the controller's default
   case still warns + skips unknown types loudly — never silent success.
-- CSP rollout continues page‑by‑page beyond the `campaign_runtime.html`
-  pilot (see plan Phase 2 order); all other pages keep
-  `script-src 'self' 'unsafe-inline'` until extracted the same way.
+- CSP rollout complete: every `public/*.html` page runs strict
+  `script-src 'self' blob:` (meta + header; editor3d adds its pinned
+  importmap hash). `'unsafe-inline'` remains only for unknown paths.
 - Vendor drift between `public/lib/` ESM assets and
   `projects/Default Project/lib/` classic assets is tracked by
   `scripts/vendor-sync.json` + `npm run vendor:check` (sync via
   `node scripts/vendor-sync.js --apply`); structural ESM/classic split
   remains by design.
 - GUI/Electron/mobile E2E automation remains open.
-- Python backend tests pass locally (`npm run test:backend`, 3 passed) and
-  run in CI as a non-blocking job. Wave‑2 Slice A made the remaining heavy
-  import (`llama_cpp.Llama` in `brain.py`) lazy, matching `rag.py` and
-  `main.py`'s grammar import, so the lightweight CI deps cover
-  `import main`/`from main import app`. Remaining: rebuild the local venv on
-  a supported Python (3.9 is EOL; `llama-cpp-python==0.3.2` may not build
-  there) and only then drop the CI job's `continue-on-error`.
+- Python backend: local `backend/venv` rebuilt on Python 3.11.15 (uv) with
+  the CI lightweight dep set; `npm run test:backend` 3 passed and
+  `import main` OK; CI backend job is blocking (`continue-on-error` dropped).
+  Remaining: installing the full ML stack (`llama-cpp-python==0.3.2`,
+  `sentence-transformers`) on 3.11 is untested — the pin predates 3.11
+  wheels and may need a source build; Cortex degrades to a clear error
+  without it (`brain.py` lazy import), and `test_basic.py` now patches the
+  concrete `RAGSystem` instead of the `LazyRAG` proxy (pytest 9 teardown).
 - Desktop/mobile packaging requires manual artifact verification. Tracked
   WASM binaries: 10 files under `public/lib/` (no `dist/` files tracked) —
   vendored, not LFS candidates; release artifacts stay gitignored.
-- Editor inline `onclick` remains in static HTML shells (CSP
-  `'unsafe-inline'` retained there until each page is extracted); dynamic
-  list handlers in `editor.js`/`iso_editor.js` are delegated. CSP extraction
-  proceeds page-by-page from `campaign_runtime.html` (see plan Phase 2).
-- Wave‑1 work is committed on `fix/campaign-hardening-2026-12` (7 commits:
-  campaign/levels, security, AI, editor/DAW, CI/backend/lockstep, docs,
-  CSP pilot). Push/PR is the pre‑merge step; Wave‑2 slices stack on it.
+- Server residuals closed 2026-12-11 (problems.md §2): FINDING-03 static
+  half (`followSymlinks:false` + `dotfiles:'ignore'` on both
+  `express.static` mounts; overlay half was already realpath-checked),
+  FINDING-11 SIGTERM→SIGKILL escalation on both build endpoints + running-
+  length 256KB log cap (was O(n²) `join` per chunk), FINDING-12 search
+  wall-clock deadline (`X-Search-Truncated: timeout`), FINDING-25 exported
+  game server binds `127.0.0.1`. FINDING-08 was already closed
+  (`text/plain` on ide/read + shaders).
+- Wave‑1 + Wave‑2 work is committed/pushed on
+  `fix/campaign-hardening-2026-12` (PR #1): campaign/levels, security, AI,
+  editor/DAW, CI/backend/lockstep, CSP pilot + full rollout (43/43 pages),
+  server residuals (F-03/F-11/F-12/F-25), backend venv rebuild on 3.11 with
+  blocking CI job.
 
 ## Placeholder corrections (verified 2026-12-11)
 

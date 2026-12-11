@@ -73,12 +73,10 @@ jobs:
   # Python AI backend (FastAPI/llama-cpp). CI installs a lightweight subset
   # (no llama-cpp / sentence-transformers): brain.py, rag.py, and main.py's
   # grammar import are lazy, so `import main` works without the ML stack and
-  # the route tests in backend/tests cover the HTTP surface. Still
-  # informational until the local venv rebuild (supported Python) is verified
-  # end-to-end — failures surface in the job log without blocking merges.
+  # the route tests in backend/tests cover the HTTP surface. Blocking since
+  # the local venv rebuild on Python 3.11 (same dep set) verified green.
   backend:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -357,12 +357,18 @@ router.get('/search', async (req, res) => {
         const results = [];
         const MAX_FILES_SCANNED = 2000;
         const MAX_DEPTH = 6;
+        // FINDING-12: wall-clock deadline so a huge/slow tree cannot pin the
+        // handler indefinitely (file/depth caps alone bound count, not time).
+        const SEARCH_DEADLINE_MS = 10000;
+        const deadline = Date.now() + SEARCH_DEADLINE_MS;
         const state = { scanned: 0, stopped: false };
         async function search(dir, rel = '', isEngine = false, depth = 0) {
             if (state.stopped || depth > MAX_DEPTH) return;
+            if (Date.now() > deadline) { state.stopped = true; state.timedOut = true; return; }
             const entries = await fs.readdir(dir, { withFileTypes: true });
             for (const e of entries) {
                 if (state.stopped) break;
+                if (Date.now() > deadline) { state.stopped = true; state.timedOut = true; break; }
                 if (state.scanned >= MAX_FILES_SCANNED) { state.stopped = true; break; }
                 if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === 'dist' || e.name === 'builds') continue;
                 if (e.isSymbolicLink()) continue;
@@ -413,6 +419,7 @@ router.get('/search', async (req, res) => {
             await search(engineRoot, '', true);
         }
 
+        if (state.timedOut) res.set('X-Search-Truncated', 'timeout');
         res.json(results);
     } catch (err) {
         console.error('[IDE:Search] Error:', err);

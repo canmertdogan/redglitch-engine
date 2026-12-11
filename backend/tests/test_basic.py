@@ -30,8 +30,14 @@ async def test_chat_endpoint_missing_fields():
 @pytest.mark.anyio
 async def test_rag_reindex_endpoint(monkeypatch):
     from rag import rag
-    monkeypatch.setattr(rag, "_ensure_embedder", lambda: True)
-    monkeypatch.setattr(rag, "ingest_project", lambda force=False: None)
+    # Patch the concrete RAGSystem (rag.rag) rather than the LazyRAG proxy:
+    # monkeypatch.setattr on the proxy delegates through __setattr__/__getattr__
+    # and its teardown delattr fails on pytest >= 8.4 when the real attribute
+    # was never materialized. The endpoint calls rag._ensure_embedder() and
+    # rag.ingest_project() — both delegate to this instance.
+    real = rag.rag
+    monkeypatch.setattr(real, "_ensure_embedder", lambda: True, raising=False)
+    monkeypatch.setattr(real, "ingest_project", lambda force=False: None, raising=False)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.get("/api/ai/rag/reindex")

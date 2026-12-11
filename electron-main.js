@@ -344,11 +344,22 @@ ipcMain.on('open-external', (event, url) => {
 });
 ipcMain.on('show-item-in-folder', (event, filePath) => {
     if (!filePath) return;
+    const fs = require('fs');
     const absolutePath = path.resolve(__dirname, filePath);
     const projectsDir = path.join(__dirname, 'projects');
-    
-    // Only allow showing files within the user projects directory.
-    if (absolutePath.startsWith(projectsDir + path.sep)) {
+
+    // FINDING-24: lexical startsWith followed symlinks out of projects/.
+    // Resolve the real path (file or nearest existing parent) and confine
+    // against the real projects dir before handing the path to the OS.
+    let realTarget = null;
+    try { realTarget = fs.realpathSync(absolutePath); } catch { /* fall through to parent */ }
+    if (!realTarget) {
+        try { realTarget = fs.realpathSync(path.dirname(absolutePath)); } catch { /* stays null */ }
+    }
+    let realProjects = projectsDir;
+    try { realProjects = fs.realpathSync(projectsDir); } catch { /* keep lexical */ }
+
+    if (realTarget && (realTarget === realProjects || realTarget.startsWith(realProjects + path.sep))) {
         shell.showItemInFolder(absolutePath);
     } else {
         console.warn('[ipc] Blocked showItemInFolder for outside path:', absolutePath);
