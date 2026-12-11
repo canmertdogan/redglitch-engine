@@ -25,6 +25,21 @@ jobs:
       - run: npm run test:studio
       - run: npm run tools:audit
       - run: npm run lockstep:check
+      - run: npm run vendor:check
+
+  # API contract smoke: boots the server on a free port and verifies the
+  # endpoints Studio tools depend on (reads + one scratch write roundtrip).
+  # Blocking: a red here means a tool-facing contract broke.
+  smoke-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run smoke:contracts
 
   studio-build:
     runs-on: ubuntu-latest
@@ -55,11 +70,12 @@ jobs:
       - run: npm ci
       - run: xvfb-run -a node scripts/smoke-tools.mjs --ci
 
-  # Python AI backend (FastAPI/llama-cpp). The checked-in backend/venv is
-  # stale (Python 3.9), so CI installs a lightweight subset (no llama-cpp /
-  # sentence-transformers) sufficient for the route tests in backend/tests.
-  # Informational until the venv story is rebuilt: failures surface in the
-  # job log without blocking the Node matrix.
+  # Python AI backend (FastAPI/llama-cpp). CI installs a lightweight subset
+  # (no llama-cpp / sentence-transformers): brain.py, rag.py, and main.py's
+  # grammar import are lazy, so `import main` works without the ML stack and
+  # the route tests in backend/tests cover the HTTP surface. Still
+  # informational until the local venv rebuild (supported Python) is verified
+  # end-to-end — failures surface in the job log without blocking merges.
   backend:
     runs-on: ubuntu-latest
     continue-on-error: true

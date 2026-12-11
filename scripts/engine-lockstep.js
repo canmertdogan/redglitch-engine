@@ -23,6 +23,7 @@ Options:
   --engine <name>         Engine filter (repeatable), e.g. rpg-topdown, platformer-2d, iso-pixel, shared
   --report <path>         Output report path (default: engine-lockstep-report.json)
   --apply                 Apply sync for explicitly allowed files only
+  --check                 Exit 1 when any candidate drift remains (CI gate)
   --allow <entry>         Allowed path entry (repeatable), e.g. rpg-topdown/main.js or "Default Project:rpg-topdown/main.js"
   --allow-file <path>     File with allow entries (one per line, # for comments)
   --no-backup             Disable backup before overwrite (default: backup enabled)
@@ -43,6 +44,7 @@ function parseArgs(argv) {
         engines: [],
         reportPath: path.join(ROOT, 'engine-lockstep-report.json'),
         apply: false,
+        check: false,
         allow: [],
         allowFile: null,
         backup: true,
@@ -56,6 +58,7 @@ function parseArgs(argv) {
         else if (arg === '--engine') options.engines.push(argv[++i]);
         else if (arg === '--report') options.reportPath = path.resolve(ROOT, argv[++i]);
         else if (arg === '--apply') options.apply = true;
+        else if (arg === '--check') options.check = true;
         else if (arg === '--allow') options.allow.push(argv[++i]);
         else if (arg === '--allow-file') options.allowFile = path.resolve(ROOT, argv[++i]);
         else if (arg === '--no-backup') options.backup = false;
@@ -290,6 +293,10 @@ async function main() {
     console.log(`Report written to: ${options.reportPath}`);
     if (options.apply && report.totals.applied === 0) {
         console.log('Apply mode executed, but no files matched allowlist.');
+    }
+    if (options.check && !options.apply && report.totals.candidates > 0) {
+        console.error(`[engine-lockstep] CHECK FAILED: ${report.totals.candidates} candidate(s) drift (missing=${report.totals.missingInProject} diff=${report.totals.differentContent}). Sync via --apply with the allowlist, or revert the public/engines change.`);
+        process.exitCode = 1;
     }
 }
 

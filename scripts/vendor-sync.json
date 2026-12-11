@@ -1,0 +1,10 @@
+{
+  "comment": "Classic vendor files mirrored from public/lib into projects/Default Project/lib. Source of truth is public/lib. Run: node scripts/vendor-sync.js --check | --apply",
+  "pairs": [
+    { "src": "public/lib/three.min.js", "dst": "projects/Default Project/lib/three.min.js" },
+    { "src": "public/lib/gif.js", "dst": "projects/Default Project/lib/gif.js" },
+    { "src": "public/lib/omggif.js", "dst": "projects/Default Project/lib/omggif.js" },
+    { "src": "public/lib/blockly.min.js", "dst": "projects/Default Project/lib/blockly.min.js" },
+    { "src": "public/lib/fontawesome", "dst": "projects/Default Project/lib/fontawesome", "dir": true }
+  ]
+}

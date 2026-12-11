@@ -142,9 +142,10 @@ check('GET /api/assets → 200 { assets: [...] } envelope', async (p) => {
   return r.status === 200 && Array.isArray(r.json?.assets);
 });
 
-check('GET /api/ide/tree → 200 array', async (p) => {
+check('GET /api/ide/tree → 200 {tree:[...]}', async (p) => {
   const r = await req(p, 'GET', '/api/ide/tree');
-  return r.status === 200 && Array.isArray(r.json);
+  // Route contract (server/routes/ide.js): {tree:[...], truncated:boolean}
+  return r.status === 200 && Array.isArray(r.json?.tree);
 });
 
 check('GET /api/ide/list?dir=engine/fonts → 200 array (public fallback)', async (p) => {
