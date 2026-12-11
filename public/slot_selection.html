@@ -3,807 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws: http:; img-src 'self' data: blob:;">
     <title>CAMPAIGN MODE - redglitch ENGINE</title>
     <link href="fonts/fonts.css" rel="stylesheet">
     <link rel="stylesheet" href="pixel_scrollbars.css">
     <link rel="stylesheet" href="lib/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="transitions.css">
-    <style>
-        :root {
-            --bg-root: #050508;
-            --bg-panel: #0a0a12;
-            --bg-card: rgba(12, 12, 20, 0.85);
-            --bg-card-hover: rgba(20, 18, 30, 0.95);
-            --border: rgba(255, 255, 255, 0.06);
-            --border-active: #ff1e27;
-            --accent: #ff1e27;
-            --accent-glow: rgba(255, 30, 39, 0.4);
-            --accent-soft: rgba(255, 30, 39, 0.15);
-            --gold: #ffd700;
-            --text-main: #e8e8e8;
-            --text-muted: #777;
-            --text-dim: #444;
-            --success: #2ecc71;
-            --danger: #e74c3c;
-            --info: #3498db;
-            --progress-bg: rgba(255, 255, 255, 0.04);
-            --progress-fill: linear-gradient(90deg, #ff1e27, #ff6b5b);
-        }
-
-        @font-face { font-display: swap; }
-
-        * { box-sizing: border-box; outline: none; }
-
-        html, body {
-            margin: 0; padding: 0;
-            background: var(--bg-root);
-            color: var(--text-main);
-            font-family: 'VT323', monospace;
-            font-size: 18px;
-            height: 100vh;
-            overflow: hidden;
-        }
-
-        /* ═══════════════════════════════════════════════
-           BACKGROUND — animated grid + glow
-           ═══════════════════════════════════════════════ */
-        body::before {
-            content: '';
-            position: fixed; inset: 0; z-index: 0;
-            background:
-                linear-gradient(rgba(255, 30, 39, 0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 30, 39, 0.03) 1px, transparent 1px);
-            background-size: 60px 60px;
-            animation: bg-scroll 40s linear infinite;
-            pointer-events: none;
-        }
-
-        body::after {
-            content: '';
-            position: fixed; inset: 0; z-index: 0;
-            background: radial-gradient(ellipse at 50% 0%, rgba(255, 30, 39, 0.08) 0%, transparent 60%);
-            pointer-events: none;
-        }
-
-        @keyframes bg-scroll {
-            0% { background-position: 0 0; }
-            100% { background-position: 60px 60px; }
-        }
-
-        /* ═══════════════════════════════════════════════
-           LAYOUT
-           ═══════════════════════════════════════════════ */
-        body {
-            display: flex;
-            flex-direction: column;
-        }
-
-        /* ═══════════════════════════════════════════════
-           HEADER
-           ═══════════════════════════════════════════════ */
-        #header {
-            position: relative; z-index: 2;
-            height: 72px;
-            background: rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border-bottom: 1px solid rgba(255, 30, 39, 0.15);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 40px;
-            flex-shrink: 0;
-        }
-
-        .header-left {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-
-        .header-icon {
-            width: 36px; height: 36px;
-            background: var(--accent);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 16px; color: #000;
-            clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
-            animation: icon-pulse 3s ease-in-out infinite;
-        }
-
-        @keyframes icon-pulse {
-            0%, 100% { box-shadow: 0 0 0px var(--accent); }
-            50% { box-shadow: 0 0 20px var(--accent); }
-        }
-
-        #header h1 {
-            margin: 0;
-            font-size: 1.8rem;
-            color: var(--accent);
-            letter-spacing: 6px;
-            text-shadow: 0 0 30px var(--accent-glow);
-        }
-
-        .header-subtitle {
-            font-size: 0.8rem;
-            color: var(--text-dim);
-            letter-spacing: 4px;
-            margin-top: -2px;
-        }
-
-        #back-btn {
-            background: transparent;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: var(--text-muted);
-            padding: 10px 24px;
-            cursor: pointer;
-            font-family: 'VT323', monospace;
-            font-size: 1.1rem;
-            letter-spacing: 3px;
-            transition: all 0.3s ease;
-            text-transform: uppercase;
-            position: relative;
-            overflow: hidden;
-        }
-
-        #back-btn::before {
-            content: '';
-            position: absolute; inset: 0;
-            background: linear-gradient(135deg, transparent, rgba(255, 30, 39, 0.1));
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
-
-        #back-btn:hover {
-            border-color: var(--accent);
-            color: var(--accent);
-            box-shadow: 0 0 20px var(--accent-glow), inset 0 0 20px rgba(255, 30, 39, 0.05);
-            transform: translateY(-1px);
-        }
-
-        #back-btn:hover::before { opacity: 1; }
-
-        /* ═══════════════════════════════════════════════
-           MAIN CONTENT AREA
-           ═══════════════════════════════════════════════ */
-        #main-content {
-            position: relative; z-index: 1;
-            flex: 1;
-            overflow-y: auto;
-            padding: 48px 40px;
-        }
-
-        .section-title {
-            text-align: center;
-            margin-bottom: 40px;
-        }
-
-        .section-title h2 {
-            font-size: 1.6rem;
-            color: var(--text-muted);
-            letter-spacing: 8px;
-            margin: 0 0 8px 0;
-            text-transform: uppercase;
-        }
-
-        .section-title .divider {
-            width: 120px; height: 2px;
-            background: linear-gradient(90deg, transparent, var(--accent), transparent);
-            margin: 0 auto;
-        }
-
-        #slots-container {
-            max-width: 1400px;
-            margin: 0 auto;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-            gap: 24px;
-        }
-
-        /* ═══════════════════════════════════════════════
-           SLOT CARDS — glassmorphism + animated borders
-           ═══════════════════════════════════════════════ */
-        .slot-card {
-            background: var(--bg-card);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--border);
-            cursor: pointer;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            overflow: hidden;
-            min-height: 220px;
-        }
-
-        /* Animated top accent line */
-        .slot-card::before {
-            content: '';
-            position: absolute; top: 0; left: 0; right: 0;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, var(--accent), transparent);
-            opacity: 0;
-            transition: opacity 0.4s;
-        }
-
-        /* Subtle inner glow */
-        .slot-card::after {
-            content: '';
-            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-            background: radial-gradient(ellipse at 50% 0%, rgba(255, 30, 39, 0.04) 0%, transparent 70%);
-            opacity: 0;
-            transition: opacity 0.4s;
-            pointer-events: none;
-        }
-
-        .slot-card:hover {
-            background: var(--bg-card-hover);
-            border-color: rgba(255, 30, 39, 0.25);
-            box-shadow:
-                0 8px 40px rgba(0, 0, 0, 0.4),
-                0 0 60px rgba(255, 30, 39, 0.08);
-            transform: translateY(-4px);
-        }
-
-        .slot-card:hover::before { opacity: 1; }
-        .slot-card:hover::after { opacity: 1; }
-
-        .slot-card.empty {
-            border-style: dashed;
-            border-color: rgba(255, 255, 255, 0.04);
-        }
-
-        .slot-card.empty:hover {
-            border-style: solid;
-            border-color: rgba(255, 30, 39, 0.2);
-        }
-
-        .slot-card.complete::after {
-            content: none; /* disable glow, we use the checkmark */
-        }
-
-        /* Completion badge */
-        .slot-card.complete .slot-header::after {
-            content: '✓ COMPLETE';
-            font-size: 0.7rem;
-            color: var(--success);
-            text-shadow: 0 0 10px var(--success);
-            letter-spacing: 2px;
-            padding: 4px 10px;
-            border: 1px solid rgba(46, 204, 113, 0.3);
-            background: rgba(46, 204, 113, 0.08);
-        }
-
-        /* ═══════════════════════════════════════════════
-           SLOT HEADER
-           ═══════════════════════════════════════════════ */
-        .slot-header {
-            background: rgba(0, 0, 0, 0.3);
-            border-bottom: 1px solid var(--border);
-            padding: 16px 24px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .slot-number {
-            font-size: 1.2rem;
-            color: var(--accent);
-            letter-spacing: 4px;
-            text-shadow: 0 0 15px var(--accent-glow);
-        }
-
-        .slot-status {
-            font-size: 0.8rem;
-            color: var(--text-dim);
-            text-transform: uppercase;
-            letter-spacing: 3px;
-        }
-
-        .slot-status.in-progress {
-            color: var(--gold);
-        }
-
-        /* ═══════════════════════════════════════════════
-           SLOT BODY
-           ═══════════════════════════════════════════════ */
-        .slot-body {
-            padding: 24px;
-        }
-
-        .campaign-name {
-            font-size: 1.6rem;
-            color: #fff;
-            margin: 0 0 16px 0;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            letter-spacing: 1px;
-        }
-
-        .campaign-info {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-
-        .info-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        .info-row i {
-            width: 16px;
-            text-align: center;
-            color: rgba(255, 30, 39, 0.5);
-            font-size: 0.85rem;
-        }
-
-        /* ═══════════════════════════════════════════════
-           PROGRESS BAR
-           ═══════════════════════════════════════════════ */
-        .progress-container {
-            margin: 16px 0;
-        }
-
-        .progress-label {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
-            font-size: 0.8rem;
-            color: var(--text-dim);
-            letter-spacing: 2px;
-            text-transform: uppercase;
-        }
-
-        .progress-label .pct {
-            color: var(--accent);
-        }
-
-        .progress-bar {
-            width: 100%;
-            height: 6px;
-            background: var(--progress-bg);
-            border-radius: 3px;
-            overflow: hidden;
-            position: relative;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: var(--progress-fill);
-            border-radius: 3px;
-            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            box-shadow: 0 0 10px rgba(255, 30, 39, 0.3);
-        }
-
-        .progress-fill::after {
-            content: '';
-            position: absolute; inset: 0;
-            background: linear-gradient(
-                90deg, transparent 0%, rgba(255, 255, 255, 0.15) 50%, transparent 100%
-            );
-            animation: shimmer 2.5s ease-in-out infinite;
-        }
-
-        @keyframes shimmer {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(200%); }
-        }
-
-        /* ═══════════════════════════════════════════════
-           EMPTY SLOT
-           ═══════════════════════════════════════════════ */
-        .empty-slot-content {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 40px 20px;
-            min-height: 140px;
-        }
-
-        .empty-icon {
-            font-size: 2.4rem;
-            color: var(--text-dim);
-            margin-bottom: 16px;
-            animation: empty-pulse 3s ease-in-out infinite;
-        }
-
-        @keyframes empty-pulse {
-            0%, 100% { opacity: 0.3; transform: scale(1); }
-            50% { opacity: 0.6; transform: scale(1.1); }
-        }
-
-        .empty-text {
-            font-size: 1.2rem;
-            color: var(--text-dim);
-            text-align: center;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-        }
-
-        /* ═══════════════════════════════════════════════
-           BUTTONS
-           ═══════════════════════════════════════════════ */
-        .slot-actions {
-            display: flex;
-            gap: 8px;
-            margin-top: 20px;
-        }
-
-        .btn {
-            flex: 1;
-            padding: 12px 16px;
-            border: 1px solid var(--border);
-            background: rgba(255, 255, 255, 0.02);
-            color: var(--text-muted);
-            cursor: pointer;
-            font-family: 'VT323', monospace;
-            font-size: 1.1rem;
-            letter-spacing: 2px;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            text-transform: uppercase;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .btn::before {
-            content: '';
-            position: absolute; bottom: 0; left: 50%; right: 50%;
-            height: 1px;
-            background: currentColor;
-            transition: all 0.3s;
-            opacity: 0.5;
-        }
-
-        .btn:hover::before { left: 0; right: 0; }
-
-        .btn:hover {
-            transform: translateY(-2px);
-            color: #fff;
-        }
-
-        .btn:active {
-            transform: translateY(0);
-        }
-
-        .btn-primary {
-            border-color: rgba(255, 30, 39, 0.3);
-            color: var(--accent);
-            background: rgba(255, 30, 39, 0.05);
-        }
-
-        .btn-primary:hover {
-            background: var(--accent);
-            color: #fff;
-            box-shadow: 0 4px 20px var(--accent-glow);
-            border-color: var(--accent);
-        }
-
-        .btn-danger {
-            border-color: rgba(231, 76, 60, 0.2);
-            color: rgba(231, 76, 60, 0.6);
-        }
-
-        .btn-danger:hover {
-            background: var(--danger);
-            color: #fff;
-            border-color: var(--danger);
-            box-shadow: 0 4px 20px rgba(231, 76, 60, 0.3);
-        }
-
-        .btn-info {
-            border-color: rgba(255, 255, 255, 0.06);
-            color: var(--text-dim);
-            flex: 0 0 44px;
-            padding: 10px;
-        }
-
-        .btn-info:hover {
-            border-color: var(--info);
-            color: var(--info);
-            box-shadow: 0 0 15px rgba(52, 152, 219, 0.2);
-        }
-
-        .btn-warning {
-            border-color: rgba(255, 255, 255, 0.06);
-            color: var(--text-dim);
-            flex: 0 0 44px;
-            padding: 10px;
-        }
-
-        .btn-warning:hover {
-            border-color: var(--gold);
-            color: var(--gold);
-            box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
-        }
-
-        .btn-success {
-            border-color: rgba(46, 204, 113, 0.2);
-            color: rgba(46, 204, 113, 0.6);
-        }
-
-        .btn-success:hover {
-            background: var(--success);
-            color: #fff;
-            border-color: var(--success);
-            box-shadow: 0 4px 20px rgba(46, 204, 113, 0.3);
-        }
-
-        /* ═══════════════════════════════════════════════
-           LOADING OVERLAY
-           ═══════════════════════════════════════════════ */
-        #loading-overlay {
-            position: fixed; inset: 0;
-            background: rgba(5, 5, 8, 0.95);
-            backdrop-filter: blur(10px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-        }
-
-        #loading-overlay.active { display: flex; }
-
-        .loading-content {
-            text-align: center;
-        }
-
-        .loading-spinner {
-            width: 48px; height: 48px;
-            border: 2px solid rgba(255, 30, 39, 0.1);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin: 0 auto 24px;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        .loading-text {
-            font-size: 1.2rem;
-            color: var(--text-muted);
-            letter-spacing: 4px;
-        }
-
-        /* ═══════════════════════════════════════════════
-           MODALS — glassmorphism
-           ═══════════════════════════════════════════════ */
-        .modal, #delete-modal {
-            position: fixed; inset: 0;
-            background: rgba(0, 0, 0, 0.8);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 10000;
-        }
-
-        .modal.active, #delete-modal.active { display: flex; }
-
-        .modal-content {
-            background: rgba(12, 12, 20, 0.95);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 32px;
-            max-width: 520px;
-            width: 90%;
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-            animation: modal-in 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        @keyframes modal-in {
-            from { opacity: 0; transform: translateY(20px) scale(0.97); }
-            to   { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .modal-title {
-            font-size: 1.5rem;
-            color: var(--accent);
-            letter-spacing: 3px;
-            margin: 0;
-        }
-
-        .modal-close {
-            background: none;
-            border: none;
-            color: var(--text-dim);
-            font-size: 1.3rem;
-            cursor: pointer;
-            transition: color 0.3s;
-            padding: 8px;
-        }
-
-        .modal-close:hover { color: var(--danger); }
-
-        .modal-body {
-            margin-bottom: 24px;
-            max-height: 400px;
-            overflow-y: auto;
-        }
-
-        .modal-text {
-            font-size: 1.2rem;
-            color: var(--text-muted);
-            margin-bottom: 24px;
-            line-height: 1.6;
-        }
-
-        .modal-actions {
-            display: flex;
-            gap: 12px;
-        }
-
-        /* ═══════════════════════════════════════════════
-           INFO GRID (detail modal)
-           ═══════════════════════════════════════════════ */
-        .info-grid {
-            display: grid;
-            grid-template-columns: auto 1fr;
-            gap: 12px;
-            font-size: 0.95rem;
-        }
-
-        .info-label {
-            color: rgba(255, 30, 39, 0.7);
-            letter-spacing: 1px;
-        }
-
-        .info-value {
-            color: var(--text-main);
-        }
-
-        /* ═══════════════════════════════════════════════
-           COPY TARGET BUTTONS
-           ═══════════════════════════════════════════════ */
-        .copy-target-btn {
-            width: 100%;
-            padding: 14px 20px;
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid var(--border);
-            color: var(--text-main);
-            font-family: 'VT323', monospace;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: all 0.3s;
-            text-align: left;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            letter-spacing: 2px;
-        }
-
-        .copy-target-btn:hover {
-            background: rgba(255, 30, 39, 0.05);
-            border-color: rgba(255, 30, 39, 0.3);
-            transform: translateX(4px);
-        }
-
-        .copy-target-btn:disabled {
-            opacity: 0.25;
-            cursor: not-allowed;
-        }
-
-        .copy-target-btn:disabled:hover {
-            transform: none;
-            background: rgba(255, 255, 255, 0.02);
-            border-color: var(--border);
-        }
-
-        /* ═══════════════════════════════════════════════
-           ANIMATIONS
-           ═══════════════════════════════════════════════ */
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(24px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .slot-card {
-            animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) backwards;
-        }
-
-        .slot-card:nth-child(1) { animation-delay: 0.05s; }
-        .slot-card:nth-child(2) { animation-delay: 0.12s; }
-        .slot-card:nth-child(3) { animation-delay: 0.19s; }
-        .slot-card:nth-child(4) { animation-delay: 0.26s; }
-        .slot-card:nth-child(5) { animation-delay: 0.33s; }
-
-        /* ═══════════════════════════════════════════════
-           RESPONSIVE
-           ═══════════════════════════════════════════════ */
-        @media (max-width: 768px) {
-            #slots-container {
-                grid-template-columns: 1fr;
-                gap: 16px;
-            }
-
-            #header {
-                padding: 0 20px;
-                height: 60px;
-            }
-
-            #header h1 {
-                font-size: 1.3rem;
-                letter-spacing: 3px;
-            }
-
-            #main-content {
-                padding: 24px 16px;
-            }
-
-            .campaign-info {
-                grid-template-columns: 1fr;
-            }
-
-            .slot-actions {
-                flex-wrap: wrap;
-            }
-
-            .btn-info, .btn-warning {
-                flex: 0 0 auto;
-            }
-        }
-
-        /* ═══════════════════════════════════════════════
-           SCROLLBAR
-           ═══════════════════════════════════════════════ */
-        #main-content::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        #main-content::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        #main-content::-webkit-scrollbar-thumb {
-            background: rgba(255, 30, 39, 0.2);
-            border-radius: 3px;
-        }
-
-        #main-content::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 30, 39, 0.4);
-        }
-
-        .modal-body::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        .modal-body::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.2);
-        }
-
-        .modal-body::-webkit-scrollbar-thumb {
-            background: rgba(255, 30, 39, 0.3);
-            border-radius: 3px;
-        }
-    </style>
+    <link rel="stylesheet" href="slot_selection.css">
 </head>
 <body>
     <!-- Header -->
@@ -815,7 +21,7 @@
                 <div class="header-subtitle">SELECT A SAVE SLOT</div>
             </div>
         </div>
-        <button id="back-btn" onclick="goBack()">
+        <button id="back-btn" data-csp-event="onclick" data-action="call:goBack">
             <i class="fas fa-arrow-left"></i> BACK
         </button>
     </div>
@@ -849,10 +55,10 @@
                 This action cannot be undone!
             </p>
             <div class="modal-actions">
-                <button class="btn btn-danger" onclick="confirmDelete()" style="flex: 1;">
+                <button class="btn btn-danger" data-csp-event="onclick" data-action="call:confirmDelete" style="flex: 1;">
                     <i class="fas fa-trash"></i> DELETE
                 </button>
-                <button class="btn btn-primary" onclick="cancelDelete()" style="flex: 1;">
+                <button class="btn btn-primary" data-csp-event="onclick" data-action="call:cancelDelete" style="flex: 1;">
                     <i class="fas fa-times"></i> CANCEL
                 </button>
             </div>
@@ -864,7 +70,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title"><i class="fas fa-info-circle"></i> SLOT DETAILS</h2>
-                <button class="modal-close" onclick="closeInfoModal()">
+                <button class="modal-close" data-csp-event="onclick" data-action="call:closeInfoModal">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -872,7 +78,7 @@
                 <!-- Content will be populated dynamically -->
             </div>
             <div class="modal-actions">
-                <button class="btn btn-primary" onclick="closeInfoModal()" style="flex: 1;">
+                <button class="btn btn-primary" data-csp-event="onclick" data-action="call:closeInfoModal" style="flex: 1;">
                     <i class="fas fa-check"></i> CLOSE
                 </button>
             </div>
@@ -884,7 +90,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title"><i class="fas fa-copy"></i> COPY SLOT</h2>
-                <button class="modal-close" onclick="closeCopyModal()">
+                <button class="modal-close" data-csp-event="onclick" data-action="call:closeCopyModal">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -897,7 +103,7 @@
                 </div>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-primary" onclick="closeCopyModal()" style="flex: 1;">
+                <button class="btn btn-primary" data-csp-event="onclick" data-action="call:closeCopyModal" style="flex: 1;">
                     <i class="fas fa-times"></i> CANCEL
                 </button>
             </div>
@@ -909,7 +115,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title"><i class="fas fa-file-export"></i> EXPORT SLOT</h2>
-                <button class="modal-close" onclick="closeExportModal()">
+                <button class="modal-close" data-csp-event="onclick" data-action="call:closeExportModal">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -928,10 +134,10 @@
                 </div>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-success" onclick="confirmExport()" style="flex: 1;">
+                <button class="btn btn-success" data-csp-event="onclick" data-action="call:confirmExport" style="flex: 1;">
                     <i class="fas fa-download"></i> EXPORT
                 </button>
-                <button class="btn btn-primary" onclick="closeExportModal()" style="flex: 1;">
+                <button class="btn btn-primary" data-csp-event="onclick" data-action="call:closeExportModal" style="flex: 1;">
                     <i class="fas fa-times"></i> CANCEL
                 </button>
             </div>
@@ -943,7 +149,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title"><i class="fas fa-file-import"></i> IMPORT SLOT</h2>
-                <button class="modal-close" onclick="closeImportModal()">
+                <button class="modal-close" data-csp-event="onclick" data-action="call:closeImportModal">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -970,10 +176,10 @@
                 </div>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-success" onclick="confirmImport()" id="confirm-import-btn" disabled style="flex: 1;">
+                <button class="btn btn-success" data-csp-event="onclick" data-action="call:confirmImport" id="confirm-import-btn" disabled style="flex: 1;">
                     <i class="fas fa-upload"></i> IMPORT
                 </button>
-                <button class="btn btn-primary" onclick="closeImportModal()" style="flex: 1;">
+                <button class="btn btn-primary" data-csp-event="onclick" data-action="call:closeImportModal" style="flex: 1;">
                     <i class="fas fa-times"></i> CANCEL
                 </button>
             </div>

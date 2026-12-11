@@ -13,9 +13,21 @@ const STRICT_SCRIPT_CSP_PAGES = new Set([
     '/pixel_editor.html', '/character_editor.html', '/background_editor.html', '/quest_editor.html',
     '/daw.html', '/index.html', '/console.html', '/iso_play.html', '/splash.html',
     '/credits.html', '/campaign_launcher.html', '/docs.html',
+    // Wave-2 batch B (heavy editors)
+    '/prefab_editor.html', '/behavior_editor.html', '/dashboard.html',
+    '/interactive_cutscene_editor.html', '/enemy_editor.html', '/npc_editor.html',
+    '/platformer_editor.html', '/script_editor.html', '/editor3d.html',
+    '/localization_editor.html', '/asset_manager.html', '/shader_lab.html',
+    '/preferences.html', '/slot_selection.html', '/project_dashboard.html', '/launcher.html',
 ]);
 const STRICT_SCRIPT_CSP =
     "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
+// editor3d keeps an inline importmap (three / three-mesh-bvh / three-bvh-csg
+// bare specifiers). Its exact bytes are pinned by hash — any edit to the
+// importmap must recompute this (scripts/__tests__/csp-pilot.test.js does).
+const EDITOR3D_IMPORTMAP_HASH = "'sha256-aDk+E5JRRlo7HMc0wEdm+3DC/HNs+T8EcFGU6d+PM5s='";
+const STRICT_SCRIPT_CSP_WITH_HASH = STRICT_SCRIPT_CSP.replace(
+    "script-src 'self' blob:;", `script-src 'self' blob: ${EDITOR3D_IMPORTMAP_HASH};`);
 
 function securityHeaders(req, res, next) {
     res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -24,9 +36,11 @@ function securityHeaders(req, res, next) {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'no-referrer');
     const pathOnly = String((req && req.path) || '').split('?')[0];
-    const csp = STRICT_SCRIPT_CSP_PAGES.has(pathOnly)
-        ? STRICT_SCRIPT_CSP
-        : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
+    const csp = pathOnly === '/editor3d.html'
+        ? STRICT_SCRIPT_CSP_WITH_HASH
+        : STRICT_SCRIPT_CSP_PAGES.has(pathOnly)
+            ? STRICT_SCRIPT_CSP
+            : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
     res.setHeader('Content-Security-Policy', csp);
     next();
 }

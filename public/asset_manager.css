@@ -1,0 +1,150 @@
+/* asset_manager.css - styles extracted verbatim from asset_manager.html (CSP Wave-2 batch). */
+
+:root {
+    --bg-root: #050505;
+    --bg-panel: #0a0a0f;
+    --bg-header: #000000;
+    --bg-canvas: #080808;
+    --bg-input: #000000;
+    --border: #333;
+    --accent: #ff0000;
+    --text-main: #e0e0e0;
+    --text-muted: #888;
+}
+
+* { box-sizing: border-box; outline: none; }
+
+body {
+    margin: 0; padding: 0; background-color: var(--bg-root); color: var(--text-main);
+    font-family: 'VT323', monospace; height: 100vh; display: flex; flex-direction: column;
+    overflow: hidden;  font-size: 18px;
+    image-rendering: pixelated;
+}
+
+/* --- MENUBAR --- */
+#menubar {
+    height: 32px; background: #000; display: flex; align-items: center; padding: 0 10px;
+    font-size: 1.1rem; border-bottom: 1px solid var(--border);
+    z-index: 3000; flex-shrink: 0;
+}
+.menu-item { padding: 0 15px; cursor: pointer; color: #888; text-transform: uppercase; height: 100%; display: flex; align-items: center; }
+.menu-item:hover { background: var(--accent); color: #000; }
+
+/* --- TOOLBAR --- */
+#toolbar {
+    height: 44px; background: #000; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 10px; gap: 8px; flex-shrink: 0;
+}
+.tool-btn {
+    background: #111; border: 1px solid #444; color: #aaa;
+    width: 32px; height: 32px; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    font-size: 1rem; border-radius: 3px;
+}
+.tool-btn:hover { background: #222; border-color: var(--accent); color: var(--accent); }
+.tool-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+.tool-sep { width: 1px; height: 20px; background: #333; margin: 0 5px; }
+
+input[type="text"] {
+    background: #000; border: 1px solid #444; color: var(--accent);
+    padding: 4px 8px; font-family: inherit; font-size: 1rem; outline: none; flex-grow: 1;
+}
+input:focus { border-color: var(--accent); }
+
+/* --- LAYOUT --- */
+#layout { flex-grow: 1; display: flex; overflow: hidden; position: relative; }
+
+/* --- PANELS --- */
+.panel { display: flex; flex-direction: column; background: var(--bg-panel); border-right: 1px solid var(--border); }
+.panel-header {
+    height: 32px; background: #000; display: flex; align-items: center; padding: 0 10px;
+    font-weight: bold; color: var(--accent); border-bottom: 1px solid var(--border); 
+    text-transform: uppercase; font-size: 1rem; cursor: pointer;
+    justify-content: space-between; letter-spacing: 1px; flex-shrink: 0;
+}
+
+.panel-content { padding: 0; overflow-y: auto; flex-grow: 1; }
+
+/* --- SIDEBAR (FILTERS) --- */
+#sidebar { width: 220px; border-right: 1px solid var(--border); }
+
+.filter-item {
+    padding: 8px 15px; cursor: pointer; color: #888; border-bottom: 1px solid #1a1a1a;
+    display: flex; align-items: center; gap: 10px; font-size: 1.1rem;
+}
+.filter-item:hover { background: #111; color: #fff; }
+.filter-item.active { background: #111; color: var(--accent); border-left: 3px solid var(--accent); }
+.filter-count { font-size: 0.8rem; color: #555; margin-left: auto; }
+
+/* --- CENTER (GRID) --- */
+#center-panel { 
+    flex-grow: 1; display: flex; flex-direction: column; background: var(--bg-canvas);
+    background-image: radial-gradient(#222 1px, transparent 1px); background-size: 20px 20px;
+}
+
+#asset-grid {
+    padding: 15px; overflow-y: auto; flex-grow: 1;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px; align-content: start;
+}
+
+.asset-card {
+    background: #111; border: 1px solid #333; padding: 8px;
+    display: flex; flex-direction: column; align-items: center;
+    cursor: pointer; position: relative; height: 130px;
+    transition: transform 0.1s;
+}
+.asset-card:hover { border-color: #fff; background: #1a1a1a; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
+.asset-card.selected { border-color: var(--accent); background: #222; box-shadow: 0 0 0 1px var(--accent); }
+
+.asset-preview {
+    width: 64px; height: 64px; object-fit: contain; margin-bottom: 10px;
+    image-rendering: pixelated; background: #000; border: 1px solid #222;
+}
+.asset-icon {
+    font-size: 48px; color: #444; margin-bottom: 15px; margin-top: 5px;
+}
+.asset-name {
+    font-size: 0.9rem; text-align: center; word-break: break-all;
+    max-height: 34px; overflow: hidden; color: #aaa; width: 100%;
+    line-height: 1.1;
+}
+.asset-tag {
+    position: absolute; top: 4px; right: 4px; font-size: 0.6rem;
+    background: #000; padding: 1px 3px; color: var(--accent);
+    border: 1px solid #333;
+}
+
+/* --- INSPECTOR --- */
+#inspector { width: 300px; border-left: 1px solid var(--border); border-right: none; display: none; }
+#inspector.active { display: flex; }
+
+.preview-box {
+    width: 100%; height: 200px; background: #000; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    background-image: linear-gradient(45deg, #111 25%, transparent 25%), linear-gradient(-45deg, #111 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #111 75%), linear-gradient(-45deg, transparent 75%, #111 75%);
+    background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+.preview-img { max-width: 90%; max-height: 90%; object-fit: contain; image-rendering: pixelated; }
+
+.detail-row { padding: 10px; border-bottom: 1px solid #222; }
+.detail-label { color: #666; font-size: 0.9rem; text-transform: uppercase; display: block; margin-bottom: 4px; }
+.detail-val { color: #fff; font-size: 1rem; word-break: break-all; }
+
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; }
+.btn {
+    background: #222; border: 1px solid #444; color: #ccc; padding: 8px;
+    width: 100%; cursor: pointer; font-family: inherit; font-size: 1rem;
+    text-transform: uppercase; text-align: center;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.danger { border-color: #e74c3c; color: #e74c3c; }
+.btn.danger:hover { background: #e74c3c; color: #000; }
+
+/* LOADING */
+#loading-overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.9); z-index: 5000; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+}
+.loader-bar { width: 300px; height: 4px; background: #222; margin-top: 10px; overflow: hidden; }
+.loader-fill { width: 0%; height: 100%; background: var(--accent); transition: width 0.2s; }

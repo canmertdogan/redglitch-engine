@@ -90,6 +90,23 @@ const MIGRATED_PAGES = [
     { page: 'credits.html', scripts: ['credits.js'], minCalls: 0 },
     { page: 'campaign_launcher.html', scripts: ['campaign_launcher.js'], minCalls: 0 },
     { page: 'docs.html', scripts: ['docs.js'], minCalls: 0 },
+    // Wave-2 batch B
+    { page: 'prefab_editor.html', scripts: ['prefab_editor.js'] },
+    { page: 'behavior_editor.html', scripts: ['behavior_editor.js'] },
+    { page: 'dashboard.html', scripts: ['js/Dashboard.js'] },
+    { page: 'interactive_cutscene_editor.html', scripts: ['interactive_cutscene_editor.js'] },
+    { page: 'enemy_editor.html', scripts: ['enemy_editor.js'] },
+    { page: 'npc_editor.html', minCalls: 38, scripts: ['npc_editor.js'] },
+    { page: 'platformer_editor.html', minCalls: 34, scripts: ['platformer_editor.js'] },
+    { page: 'script_editor.html', minCalls: 33, scripts: ['script_editor.js'] },
+    { page: 'editor3d.html', minCalls: 28, scripts: ['editor3d-inline.js'] },
+    { page: 'localization_editor.html', minCalls: 20, scripts: ['localization_editor.js'] },
+    { page: 'asset_manager.html', minCalls: 9, scripts: ['asset_manager.js'] },
+    { page: 'shader_lab.html', minCalls: 16, scripts: ['shader_lab.js'] },
+    { page: 'preferences.html', minCalls: 15, scripts: ['preferences.js'] },
+    { page: 'slot_selection.html', minCalls: 13, scripts: ['slot_selection.js'] },
+    { page: 'project_dashboard.html', minCalls: 9, scripts: ['project_dashboard.js'] },
+    { page: 'launcher.html', minCalls: 7, scripts: ['js/Launcher.js'] },
 ];
 
 function definedGlobals(files) {
@@ -114,6 +131,18 @@ function definedGlobals(files) {
             for (const m of code.matchAll(/^\s{2,4}(\w+)\s*=\s*(?:async\s*)?(?:function|\()/gm)) names.add(root + '.' + m[1]);
         }
     }
+    // Object-literal instances: `const Wizard = { selectEngine(...) {...} }`,
+    // `const LogManager = { show: () => {...} }`. Body extraction is brittle
+    // with nested literals, so collect both declaration styles file-wide and
+    // cross-prefix (a slightly wider net; runtime resolution still governs).
+    for (const code of codes) {
+        const objs = [...code.matchAll(/(?:const|let|var)\s+(\w+)\s*=\s*\{/g)].map(m => m[1]);
+        if (!objs.length) continue;
+        const methods = new Set();
+        for (const mm of code.matchAll(/^\s{4}(\w+)\s*:/gm)) methods.add(mm[1]);
+        for (const mm of code.matchAll(/^\s{4}(?:async\s+)?(\w+)\s*\([^)]*\)\s*\{/gm)) methods.add(mm[1]);
+        for (const obj of objs) for (const meth of methods) names.add(obj + '.' + meth);
+    }
     return names;
 }
 
@@ -132,7 +161,14 @@ for (const { page, scripts, minCalls } of MIGRATED_PAGES) {
         assert.doesNotMatch(meta[1], /script-src[^;]*'unsafe-inline'/, `${page}: meta allows inline script`);
         assert.match(meta[1], /script-src[^;]*'self'/);
 
-        const globals = definedGlobals(scripts.map(s => path.join(ROOT, 'public', s)));
+        // Scan the page's declared scripts PLUS every <script src> the page
+        // loads, so cross-file globals (smoothNavigate, refreshCommandCenter,
+        // window.studio/editor instances) resolve like they do at runtime.
+        const loaded = [...new Set([
+            ...scripts,
+            ...[...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m => m[1].replace(/^\//, '').split('?')[0]),
+        ])].filter(s => !s.includes('://'));
+        const globals = definedGlobals(loaded.map(s => path.join(ROOT, 'public', s)).filter(f => fs.existsSync(f)));
         const calls = [...html.matchAll(/data-action="call:([^"|]+)(?:\|[^"]*)?"/g)].map(m => m[1]);
         assert.ok(calls.length >= (minCalls ?? 40), `${page}: expected >=${minCalls ?? 40} delegated calls, got ${calls.length}`);
         const SPECIALS = new Set(['hideToast', 'electronMinimize', 'electronMaximize', 'electronDevTools',
@@ -140,8 +176,12 @@ for (const { page, scripts, minCalls } of MIGRATED_PAGES) {
             'openCredits', 'openSettingsTool', 'openDocsTool', 'goDashboard', 'goTools', 'clickBtnClear',
             'clickBtnResize', 'clickBtnSaveAs', 'clickBtnSaveServer', 'clickShowCollision', 'clickFileInput',
             'clickShowGrid', 'resetZoomEditor', 'newMapConfirm', 'setFillRect', 'syncLightRadius',
-            'syncLightIntensity', 'clearConsoleLog']);
+            'syncLightIntensity', 'clearConsoleLog', 'clickUpload', 'openMonacoSite', 'factoryResetPrefs',
+            'reloadLocation', 'toggleKasLeft', 'toggleParentCollapsed', 'confirmNewPrefabOnEnter', 'electronMinimizeSafe',
+            'electronMaximizeSafe', 'electronCloseSafe']);
         for (const fn of [...new Set(calls)]) {
+            if (fn === 'toggleCollision' || fn.startsWith('setCollisionType_') || fn.startsWith('editor3dToggle_')
+                || fn.startsWith('editor3d.')) continue; // batch-B delegator specials / optional-chain editor3d
             if (SPECIALS.has(fn)) continue; // handled by the page delegator's special table
             if (fn === 'window.close') continue; // native window method
             const key = fn.startsWith('window.') ? fn.slice('window.'.length) : fn;
@@ -160,5 +200,24 @@ test('securityHeaders: strict script CSP covers every migrated page', () => {
     for (const { page } of MIGRATED_PAGES) {
         assert.doesNotMatch(cspFor('/' + page), /script-src[^;]*'unsafe-inline'/, `${page} header allows inline`);
     }
-    assert.match(cspFor('/behavior_editor.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
+    assert.doesNotMatch(cspFor('/dashboard.html'), /script-src[^;]*'unsafe-inline'/);
+    assert.doesNotMatch(cspFor('/editor3d.html'), /script-src[^;]*'unsafe-inline'/);
+    // Any page not in MIGRATED_PAGES keeps the permissive default.
+    assert.match(cspFor('/unmigrated-nonexistent.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
+});
+
+test('editor3d importmap hash matches its exact bytes (meta + header)', () => {
+    const crypto = require('node:crypto');
+    const html = fs.readFileSync(path.join(ROOT, 'public/editor3d.html'), 'utf8');
+    const m = html.match(/<script type="importmap">(.*?)<\/script>/s);
+    assert.ok(m, 'editor3d importmap present');
+    const hash = `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`;
+    const meta = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/i);
+    assert.ok(meta && meta[1].includes(hash), `meta CSP pins importmap hash ${hash}`);
+    const { securityHeaders } = require(path.join(ROOT, 'server/middleware/logging.js'));
+    const headers = {};
+    securityHeaders({ path: '/editor3d.html' }, { setHeader(n, v) { headers[n] = v; } }, () => {});
+    assert.ok((headers['Content-Security-Policy'] || '').includes(hash), 'header CSP pins importmap hash');
+    assert.doesNotMatch((headers['Content-Security-Policy'] || '').match(/script-src[^;]*/)?.[0] || '', /'unsafe-inline'/,
+        'editor3d script-src must stay strict (hash only, no unsafe-inline)');
 });

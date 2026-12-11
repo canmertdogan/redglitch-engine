@@ -124,7 +124,10 @@ test('securityHeaders serves strict script CSP only for migrated pages', () => {
   assert.doesNotMatch(cspFor('/editor.html'), /script-src[^;]*'unsafe-inline'/);
   assert.doesNotMatch(cspFor('/logic_editor.html'), /script-src[^;]*'unsafe-inline'/);
   assert.doesNotMatch(cspFor('/docs.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.doesNotMatch(cspFor('/dashboard.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.doesNotMatch(cspFor('/editor3d.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.doesNotMatch(cspFor('/asset_manager.html'), /script-src[^;]*'unsafe-inline'/);
   // Everything else keeps the permissive default until extracted.
-  assert.match(cspFor('/behavior_editor.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.match(cspFor('/unmigrated-nonexistent.html'), /script-src[^;]*'unsafe-inline'/);
   assert.match(cspFor('/'), /script-src[^;]*'unsafe-inline'/);
 });
