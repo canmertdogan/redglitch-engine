@@ -65,14 +65,29 @@ test('build-game export manifest ships the extracted runtime assets', () => {
 const MIGRATED_PAGES = [
     { page: 'campaign_editor.html', scripts: ['campaign_editor.js'] },
     { page: 'tools.html', scripts: ['tools-head.js', 'tools-automax.js', 'tools-kai.js', 'tools-kai-killswitch.js', 'js/Studio.js'] },
+    { page: 'iso_editor.html', scripts: ['iso_editor.js', 'iso_layout.js'] },
+    { page: 'algorithm_editor.html', scripts: ['editors/algorithm/index.js', 'editors/algorithm/AlgorithmStudio.js'] },
+    { page: 'menu_editor.html', scripts: ['menu_editor.js'] },
+    { page: 'editor.html', scripts: ['editor.js', 'editor_layout.js'] },
 ];
 
-function definedGlobals(file) {
-    const code = fs.readFileSync(file, 'utf8');
+function definedGlobals(files) {
     const names = new Set();
-    for (const m of code.matchAll(/window\.(\w+)\s*=/g)) names.add(m[1]);
-    for (const m of code.matchAll(/function\s+(\w+)\s*\(/g)) names.add(m[1]);
-    for (const m of code.matchAll(/(?:const|let|var)\s+(\w+)\s*=/g)) names.add(m[1]);
+    const codes = files.map(f => fs.readFileSync(f, 'utf8'));
+    for (const code of codes) {
+        for (const m of code.matchAll(/window\.(\w+)\s*=/g)) names.add(m[1]);
+        for (const m of code.matchAll(/function\s+(\w+)\s*\(/g)) names.add(m[1]);
+        for (const m of code.matchAll(/(?:const|let|var)\s+(\w+)\s*=/g)) names.add(m[1]);
+    }
+    // Class methods (e.g. studio.save): when any loaded script publishes
+    // `window.studio`, collect `studio.<method>` from class bodies across
+    // all loaded scripts (assignment and class may live in different files).
+    if (codes.some(c => /window\.studio\s*=\s*new\s+/.test(c))) {
+        for (const code of codes) {
+            for (const m of code.matchAll(/^\s{4}(?:async\s+)?(\w+)\s*\([^)]*\)\s*\{/gm)) names.add('studio.' + m[1]);
+            for (const m of code.matchAll(/^\s{4}(\w+)\s*=\s*(?:async\s*)?(?:function|\()/gm)) names.add('studio.' + m[1]);
+        }
+    }
     return names;
 }
 
@@ -91,15 +106,15 @@ for (const { page, scripts } of MIGRATED_PAGES) {
         assert.doesNotMatch(meta[1], /script-src[^;]*'unsafe-inline'/, `${page}: meta allows inline script`);
         assert.match(meta[1], /script-src[^;]*'self'/);
 
-        const globals = new Set();
-        for (const s of scripts) {
-            for (const g of definedGlobals(path.join(ROOT, 'public', s))) globals.add(g);
-        }
+        const globals = definedGlobals(scripts.map(s => path.join(ROOT, 'public', s)));
         const calls = [...html.matchAll(/data-action="call:([^"|]+)(?:\|[^"]*)?"/g)].map(m => m[1]);
         assert.ok(calls.length >= 40, `${page}: expected >=40 delegated calls, got ${calls.length}`);
         const SPECIALS = new Set(['hideToast', 'electronMinimize', 'electronMaximize', 'electronDevTools',
             'kaiToggleMode', 'kaiSetModel', 'toggleRightDevops', 'openToolById', 'openLauncher',
-            'openCredits', 'openSettingsTool', 'openDocsTool']);
+            'openCredits', 'openSettingsTool', 'openDocsTool', 'goDashboard', 'clickBtnClear',
+            'clickBtnResize', 'clickBtnSaveAs', 'clickBtnSaveServer', 'clickShowCollision',
+            'clickShowGrid', 'resetZoomEditor', 'newMapConfirm', 'setFillRect', 'syncLightRadius',
+            'syncLightIntensity', 'clearConsoleLog']);
         for (const fn of [...new Set(calls)]) {
             if (SPECIALS.has(fn)) continue; // handled by the page delegator's special table
             if (fn === 'window.close') continue; // native window method
@@ -119,5 +134,5 @@ test('securityHeaders: strict script CSP covers every migrated page', () => {
     for (const { page } of MIGRATED_PAGES) {
         assert.doesNotMatch(cspFor('/' + page), /script-src[^;]*'unsafe-inline'/, `${page} header allows inline`);
     }
-    assert.match(cspFor('/iso_editor.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
+    assert.match(cspFor('/dashboard.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
 });

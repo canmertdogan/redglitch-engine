@@ -43,6 +43,21 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   extracted to `public/campaign_runtime.js`, styles to
   `public/campaign_runtime.css`, 15 handlers to `data-action` delegation
   (`scripts/__tests__/csp-pilot.test.js` guards parity).
+- CSP Wave‑2 rollout (enforced, 5 more pages):
+  `/campaign_editor.html`, `/tools.html`, `/iso_editor.html`,
+  `/algorithm_editor.html`, `/menu_editor.html`, `/editor.html` now run the
+  same strict script policy (meta + header). Inline scripts/styles extracted
+  verbatim (`campaign_editor.css`, `tools-*.js`, `iso_*.js/css`,
+  `editor_*.js/css`, `algorithm_editor.css`, `menu_editor.css`); all
+  handlers converted to `data-action="call:…"` delegation (late binding,
+  `this.value/checked/event`, `data-args` JSON for multi-arg, `|then:`
+  sequences). `Studio.js` dynamic window-chrome/build-footer handlers
+  converted likewise. Algorithm edition also gained the previously-dead
+  `studio.exportJS/undo/redo/deleteSelected/clearGraph/resetView/focusStart/
+  toggleMinimap/showDocs/showAbout` implementations. Verified: parametrized
+  invariants in `csp-pilot.test.js`, live jsdom boots, Electron smoke OK
+  per page (jsdom does not execute module scripts — algorithm page verified
+  via Electron instead). Remaining pages keep `'unsafe-inline'`.
 - Authored-level integrity (2026-12-11): all tracked levels in
   `public/dunyalar` and `projects/Default Project/dunyalar` now migrate
   clean (`migrated=0`, `validationProblems=0`); spawn/goal tiles are

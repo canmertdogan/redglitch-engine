@@ -111,7 +111,9 @@ export class AlgorithmStudio {
     constructor() {
         this.nodes = [];
         this.wires = [];
-        this.vars = []; 
+        this.vars = [];
+        this._undoStack = [];
+        this._redoStack = [];
         this.transform = { x: 0, y: 0, scale: 1 };
         this.nextNodeId = 1;
         this.nextWireId = 1;
@@ -2170,10 +2172,97 @@ export class AlgorithmStudio {
         return '#8e44ad';
     }
 
+    // CSP Wave-2: undo/redo + previously-dead menu handlers were missing
+    // (undo/redo/deleteSelected/clearGraph/resetView/focusStart/
+    // toggleMinimap/showDocs/showAbout/exportJS). Minimal honest versions:
+    _snapshotGraph() {
+        return JSON.stringify({ nodes: this.nodes, wires: this.wires, vars: this.vars });
+    }
+    _pushHistory() {
+        if (!this._undoStack) { this._undoStack = []; this._redoStack = []; }
+        this._undoStack.push(this._snapshotGraph());
+        if (this._undoStack.length > 50) this._undoStack.shift();
+        this._redoStack = [];
+    }
+    _restoreGraph(json) {
+        let snap;
+        try { snap = JSON.parse(json); } catch (e) { this.log('Undo snapshot corrupted — ignored', 'err'); return; }
+        this.nodes = snap.nodes || [];
+        this.wires = snap.wires || [];
+        this.vars = snap.vars || [];
+        this.dom.nodes.innerHTML = '';
+        this.nodes.forEach(n => { const def = LIB[n.type] || { cat: 'Unknown', title: n.type, inputs: [], outputs: [] }; this.createNodeDOM(n, def); });
+        this.state.selection = null;
+        this._graphDirty = true;
+        this.renderInspector();
+        this.updateWelcomeOverlay();
+    }
+    undo() {
+        if (!this._undoStack || !this._undoStack.length) { this.log('Nothing to undo', 'warn'); return; }
+        this._redoStack.push(this._snapshotGraph());
+        this._restoreGraph(this._undoStack.pop());
+        this.log('Undo', 'info');
+    }
+    redo() {
+        if (!this._redoStack || !this._redoStack.length) { this.log('Nothing to redo', 'warn'); return; }
+        this._undoStack.push(this._snapshotGraph());
+        this._restoreGraph(this._redoStack.pop());
+        this.log('Redo', 'info');
+    }
+    deleteSelected() {
+        if (this.isReadOnly) return;
+        const selected = this.nodes.filter(n => n.selected || this.state.selection === n.id);
+        if (!selected.length) { this.log('Nothing selected to delete', 'warn'); return; }
+        this._pushHistory();
+        selected.forEach(n => this.deleteNode(n.id));
+        this.log(`Deleted ${selected.length} node(s)`, 'info');
+    }
+    clearGraph() {
+        if (this.isReadOnly) return;
+        if (!confirm('Clear all nodes and wires? Unsaved changes will be lost.')) return;
+        this._pushHistory();
+        this.nodes = [];
+        this.wires = [];
+        this.dom.nodes.innerHTML = '';
+        this.state.selection = null;
+        this._graphDirty = true;
+        this.renderInspector();
+        this.updateWelcomeOverlay();
+        this.log('Graph cleared', 'info');
+    }
+    resetView() {
+        this.transform = { x: 0, y: 0, scale: 1 };
+        this._graphDirty = true;
+        this.log('View reset', 'info');
+    }
+    focusStart() {
+        const start = this.nodes.find(n => n.type && n.type.startsWith('evt_')) || this.nodes[0];
+        if (!start) { this.log('No nodes to focus', 'warn'); return; }
+        const canvas = this.dom.canvas;
+        const w = canvas ? canvas.clientWidth : 800;
+        const h = canvas ? canvas.clientHeight : 600;
+        this.transform.x = w / 2 - start.x * this.transform.scale;
+        this.transform.y = h / 2 - start.y * this.transform.scale;
+        this._graphDirty = true;
+    }
+    toggleMinimap() {
+        const mm = document.getElementById('minimap');
+        if (!mm) { this.log('Minimap not present in this layout', 'warn'); return; }
+        mm.style.display = mm.style.display === 'none' ? '' : 'none';
+        this.log(`Minimap ${mm.style.display === 'none' ? 'hidden' : 'shown'}`, 'info');
+    }
+    showDocs() {
+        window.open('docs.html', '_blank');
+    }
+    showAbout() {
+        this.showNotification('Algorithm Studio — visual scripting (AST + JS compile). Undo/redo: Ctrl+Z / Ctrl+Y.', 'info');
+    }
+
     spawnNode(type, x, y) {
         if (this.isReadOnly) return;
         const def = LIB[type];
         if (!def) return;
+        this._pushHistory();
         const node = {
             id: `n_${this.nextNodeId++}`,
             type: type,
@@ -2717,8 +2806,9 @@ export class AlgorithmStudio {
         }
         this.renderInspector();
     }
-    deleteNode(id) { 
-        if(this.isReadOnly) return; 
+    deleteNode(id) {
+        if(this.isReadOnly) return;
+        this._pushHistory();
         this.nodes = this.nodes.filter(n => n.id !== id); 
         this.wires = this.wires.filter(w => w.fromNode !== id && w.toNode !== id); 
         document.getElementById(id).remove(); 
@@ -2880,6 +2970,12 @@ export class AlgorithmStudio {
         });
         builder.out(); builder.line(`}`);
         return builder.toString();
+    }
+
+    // CSP Wave-2: menu handler was `studio.exportJS()` but only ejectToJS
+    // existed (dead handler). Alias it to the real implementation.
+    async exportJS() {
+        return this.ejectToJS();
     }
 
     async ejectToJS() {
