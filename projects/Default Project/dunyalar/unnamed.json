@@ -1,7 +1,7 @@
 {
   "width": 40,
   "height": 30,
-  "type": "topdown",
+  "type": "rpg-topdown",
   "tilesetPath": "WORLD_PIXEL_ART",
   "layers": [
     [
@@ -2557,8 +2557,22 @@
   ],
   "spawnX": 240,
   "spawnY": 912,
-  "exit": null,
+  "exit": {
+    "x": 39,
+    "y": 0
+  },
   "ambience": "rain",
   "name": "unnamed",
-  "engineType": "rpg-topdown"
+  "engineType": "rpg-topdown",
+  "schemaVersion": 1,
+  "version": "1.0",
+  "id": "unnamed",
+  "spawn": {
+    "x": 5,
+    "y": 19
+  },
+  "goal": {
+    "x": 39,
+    "y": 0
+  }
 }

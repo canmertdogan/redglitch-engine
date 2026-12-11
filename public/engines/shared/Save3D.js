@@ -14,6 +14,13 @@
 export const SAVE_FORMAT_VERSION = '3.0.0';
 export const SAVE_3D_SCHEMA      = 'redglitch.3d.save.v3';
 
+/** Older 3D save schemas that deserializeSavePayload3D migrates forward. */
+export const LEGACY_SAVE_3D_SCHEMAS = ['redglitch.3d.save.v1', 'redglitch.3d.save.v2'];
+
+export function isMigratableSave3DSchema(schema) {
+    return schema === SAVE_3D_SCHEMA || LEGACY_SAVE_3D_SCHEMAS.includes(schema);
+}
+
 // ── Namespace helpers ─────────────────────────────────────────────────────────
 
 /** True when data was written by a 3D engine. */
@@ -131,7 +138,7 @@ export function serializeSavePayload3D(engineType, engineData) {
 export function deserializeSavePayload3D(data, expectedEngineType = null) {
     if (!data || typeof data !== 'object') return null;
 
-    if (data._schema !== SAVE_3D_SCHEMA) {
+    if (!isMigratableSave3DSchema(data._schema)) {
         if (data._schema) {
             console.warn(`[Save3D] Incompatible schema "${data._schema}" (expected "${SAVE_3D_SCHEMA}"). Ignoring save.`);
         } else {
@@ -161,16 +168,36 @@ export function deserializeSavePayload3D(data, expectedEngineType = null) {
  * @returns {object} Migrated payload.
  */
 export function migrateSavePayload(data) {
-    if (!data) return data;
+    if (!data || typeof data !== 'object') return data;
+
+    // ── v1 ('redglitch.3d.save.v1' / _version '1.0.0') → v2 ──────────────────
+    // v1 saves predate the common extension fields below; alias the older
+    // engine field names onto the current ones before normalizing.
+    if (data._schema === LEGACY_SAVE_3D_SCHEMAS[0] || data._version === '1.0.0') {
+        if (data.checkpoint !== undefined && data.lastCheckpoint === undefined) {
+            data.lastCheckpoint = data.checkpoint;
+        }
+        if (data.collected !== undefined && data.collectedItems === undefined) {
+            data.collectedItems = data.collected;
+        }
+        if (data.state !== undefined && data.levelState === undefined) {
+            data.levelState = data.state;
+        }
+        data._schema = LEGACY_SAVE_3D_SCHEMAS[1];
+        if (data._version === '1.0.0') data._version = '2.0.0';
+    }
+
+    // ── v2 ('redglitch.3d.save.v2') → v3 (current) ───────────────────────────
+    // Stamp the current schema so re-saving upgrades the slot in place.
+    if (LEGACY_SAVE_3D_SCHEMAS.includes(data._schema)) {
+        data._schema = SAVE_3D_SCHEMA;
+        data._version = SAVE_FORMAT_VERSION;
+    }
 
     // Normalize missing common fields added in v3.0.0
     if (!Array.isArray(data.collectedItems)) data.collectedItems = [];
     if (data.lastCheckpoint === undefined)   data.lastCheckpoint  = null;
     if (!data.levelState)                    data.levelState      = {};
-
-    // Example future migration (uncomment + adapt when needed):
-    //   const v = data._version ?? '1.0.0';
-    //   if (v === '3.0.0') data = migrate_3_0_to_3_1(data);
 
     return data;
 }

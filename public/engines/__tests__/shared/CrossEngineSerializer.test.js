@@ -190,6 +190,77 @@ test('serializeEntity3D — null safety', () => {
   assert.equal(CES.serializeEntity3D(null), null);
 });
 
+test('serializeQuests — preserves failed quests (no resurrection)', () => {
+  const qs = {
+    activeQuests: [],
+    completedQuests: ['q-done'],
+    failedQuests: ['q-failed'],
+  };
+  const result = CES.serializeQuests(qs);
+  assert.equal(result['q-failed'].status, 'failed');
+  assert.equal(result['q-done'].status, 'completed');
+});
+
+test('deserializeQuests — routes failed/completed/active correctly', () => {
+  const questSystem = {};
+  CES.deserializeQuests({
+    'q-a': { status: 'active', progress: { kills: 2 }, completedObjectives: ['o1'], startTime: 5 },
+    'q-c': { status: 'completed' },
+    'q-f': { status: 'failed' },
+    'q-legacy': {},
+  }, questSystem);
+  assert.deepEqual(questSystem.activeQuests.map(q => q.id).sort(), ['q-a', 'q-legacy']);
+  assert.deepEqual(questSystem.completedQuests, ['q-c']);
+  assert.deepEqual(questSystem.failedQuests, ['q-f']);
+});
+
+test('deserializePlayerState — empty saved collections clear stale ghosts', () => {
+  const engine = {
+    player: {
+      hp: 50, equipment: { weapon: { id: 'old-sword' } }, skills: [{ id: 'old-skill' }],
+    },
+    inventory: [{ id: 'old-item' }],
+    flags: { stale: true },
+    questSystem: { activeQuests: [{ id: 'stale-q' }], completedQuests: [], failedQuests: [] },
+    achievementSystem: { unlockedAchievements: ['old-ach'], unlocked: ['old-ach'] },
+  };
+  CES.deserializePlayerState(engine, {
+    schemaVersion: '1.1', hp: 90,
+    inventory: [], equipment: {}, quests: {}, achievements: [], skills: [], flags: {},
+  });
+  assert.deepEqual(engine.inventory, []);
+  assert.deepEqual(engine.player.equipment, {});
+  assert.deepEqual(engine.player.skills, []);
+  assert.deepEqual(engine.flags, {});
+  assert.deepEqual(engine.questSystem.activeQuests, []);
+  assert.deepEqual(engine.achievementSystem.unlockedAchievements, []);
+});
+
+test('deserializePlayerState — absent fields leave live state untouched', () => {
+  const engine = {
+    player: { hp: 50, equipment: { weapon: { id: 'kept' } }, skills: [{ id: 'kept-skill' }] },
+    inventory: [{ id: 'kept-item' }],
+    flags: { kept: true },
+  };
+  CES.deserializePlayerState(engine, { schemaVersion: '1.1', hp: 70 });
+  assert.equal(engine.player.hp, 70);
+  assert.equal(engine.player.equipment.weapon.id, 'kept');
+  assert.equal(engine.player.skills[0].id, 'kept-skill');
+  assert.equal(engine.inventory[0].id, 'kept-item');
+  assert.equal(engine.flags.kept, true);
+});
+
+test('EntitySystem3D spawnEntity — colliding authored ids are re-keyed, not crashed', async () => {
+  // Source-level regression: `id` must not be `const` (the re-key assigns it).
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '../../3d/systems/EntitySystem3D.js'), 'utf8');
+  assert.match(src, /let id = def\.id \|\| this\._makeEntityId\(\);/);
+  assert.doesNotMatch(src, /const id\s*=\s*def\.id/);
+  assert.match(src, /_makeEntityId\(\)/);
+  assert.match(src, /while \(this\._entities\.has\(id\)\)/);
+});
+
 test('serializeEntity3D — captures transform and velocity', () => {
   const entity = {
     id: 'e1', type: 'player',

@@ -188,9 +188,15 @@ class IsoPixelAdapter extends EngineAdapter {
             }
 
             const exits = [];
-            if (this.engine.levelMetadata?.exitPoint) exits.push(this.engine.levelMetadata.exitPoint);
-            if (this.engine.levelMetadata?.decorations) {
-                exits.push(...this.engine.levelMetadata.decorations.filter(d => d.type === 'exit'));
+            const meta = this.engine.levelMetadata;
+            if (meta?.exitPoint) exits.push(meta.exitPoint);
+            // Canonical LevelFormat fields (goal/exit/mapExit): iso levels
+            // migrated to schema v1 carry their completion point here, and
+            // the iso engine's own exit check only reads decorations.
+            const canonicalExit = meta?.goal || meta?.exit || meta?.mapExit;
+            if (canonicalExit) exits.push(canonicalExit);
+            if (meta?.decorations) {
+                exits.push(...meta.decorations.filter(d => d.type === 'exit'));
             }
 
             if (exits.length > 0) {

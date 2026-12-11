@@ -5,10 +5,79 @@ const _escapeHtml = window.escapeHtml || function (s) { return String(s == null 
 // Integration system references
 let eventBus, projectState, assetManager;
 
-// Node types with full editor UI but no runtime handler in CampaignController yet.
-// Configuring one of these produces content that has zero effect when the campaign
-// is actually played - flagged in the UI rather than left as a silent gap.
-const UNWIRED_NODE_TYPES = new Set(['battle', 'mini-game', 'hub', 'challenge-mode', 'boss-rush', 'exploration']);
+// Node types that have no runtime handler. 'hub'/'exploration'/
+// 'challenge-mode'/'boss-rush' are sugar: they expand to plain level nodes
+// at save time (see expandSugarNodes), so they never reach disk as-is.
+// 'mini-game' has no runtime handler. It is no longer offered in the
+// creation palette; legacy nodes are flagged NOT WIRED here and error in
+// CampaignValidator (the controller skips them loudly at runtime).
+const UNWIRED_NODE_TYPES = new Set(['mini-game']);
+const SUGAR_NODE_TYPES = new Set(['hub', 'exploration', 'challenge-mode', 'boss-rush']);
+
+/** Deep-link support: campaign_editor.html?campaign=<id> loads that campaign on start. */
+function getRequestedCampaignId() {
+    try {
+        const v = new URLSearchParams(window.location.search).get('campaign');
+        return v ? v.replace(/\.json$/i, '').replace(/[^a-zA-Z0-9_-]/g, '') || null : null;
+    } catch (e) { return null; }
+}
+
+/**
+ * Expand sugar node types into plain 'level' nodes (+ optional follow-up
+ * nodes) so the runtime only ever sees types it can execute.
+ *  hub            -> level (healOnEnter metadata preserved on node)
+ *  exploration    -> level (objectives preserved)
+ *  challenge-mode -> level (challengeType/restrictions preserved)
+ *  boss-rush      -> chain of level nodes, one per bossLevels entry
+ * Edges (next) are preserved on the first/last expanded node.
+ */
+function expandSugarNodes(nodes) {
+    const out = [];
+    const usedIds = new Set(nodes.map(n => n.id));
+    const uniqueId = (base) => {
+        let id = base, i = 2;
+        while (usedIds.has(id)) id = base + '_' + (i++);
+        usedIds.add(id);
+        return id;
+    };
+    for (const n of nodes) {
+        if (!SUGAR_NODE_TYPES.has(n.type)) { out.push(n); continue; }
+        if (n.type === 'boss-rush') {
+            const bosses = Array.isArray(n.bossLevels) ? n.bossLevels : [];
+            if (bosses.length === 0) {
+                const lvl = { ...n, type: 'level' };
+                delete lvl.bossLevels; delete lvl.restoreHealthBetweenBosses;
+                if (!lvl.levelId && !lvl.levelPath) lvl.levelId = '';
+                out.push(lvl);
+                continue;
+            }
+            bosses.forEach((b, idx) => {
+                const lvl = {
+                    ...n,
+                    id: idx === 0 ? n.id : uniqueId(n.id + '_boss' + (idx + 1)),
+                    type: 'level',
+                    levelId: b.levelId || b.id || '',
+                    name: b.name || n.name || 'Boss ' + (idx + 1),
+                    engineType: b.engineType || n.engineType || 'rpg-topdown',
+                    bossRush: true,
+                    bossIndex: idx,
+                };
+                delete lvl.bossLevels; delete lvl.restoreHealthBetweenBosses;
+                delete lvl.next; delete lvl.nextTrue; delete lvl.nextFalse;
+                if (idx < bosses.length - 1) lvl.next = uniqueId(n.id + '_boss' + (idx + 2));
+                else if (n.next) lvl.next = n.next;
+                out.push(lvl);
+            });
+            continue;
+        }
+        const lvl = { ...n, type: 'level' };
+        if (n.type === 'hub') { lvl.hub = true; }
+        if (n.type === 'exploration') { lvl.exploration = true; }
+        if (n.type === 'challenge-mode') { lvl.challenge = { challengeType: n.challengeType || 'time_trial', timeLimit: n.timeLimit, scoreTarget: n.scoreTarget, restrictions: n.restrictions || '' }; }
+        out.push(lvl);
+    }
+    return out;
+}
 
 // Initialize integration
 function initializeCampaignIntegration() {
@@ -85,7 +154,11 @@ class CampaignEditor {
         this.availableLevelsByEngine = {
             'rpg-topdown': [],
             'iso-pixel': [],
-            'platformer-2d': []
+            'platformer-2d': [],
+            'unified-3d': [],
+            'topdown-3d': [],
+            'fps-3d': [],
+            'platformer-3d': []
         };
         this.itemDefs = [];
         this.variables = [];
@@ -237,14 +310,28 @@ class CampaignEditor {
     }
 
     async loadCampaign() {
+        // Single source of truth: GET /api/campaigns/:name under the active
+        // project (server migrates legacy shapes on read). ?campaign=<id>
+        // deep-links from browser/launcher; default is main_campaign.
+        const requested = getRequestedCampaignId();
+        const name = requested || this.campaignName || 'main_campaign';
         try {
-            const res = await fetch('/dunyalar/definitions/campaign.json');
+            const res = await fetch(`/api/campaigns/${encodeURIComponent(name)}`);
             if (res.ok) {
                 const data = await res.json();
-                this.nodes = Array.isArray(data) ? data : [];
+                const normalized = window.CampaignFormat
+                    ? window.CampaignFormat.normalizeCampaign(data, name)
+                    : data;
+                this.campaignName = name;
+                this.campaignMetadata = normalized.metadata || this.campaignMetadata;
+                this.nodes = normalized.nodes || [];
                 this.rebuildConnections();
+                return;
             }
-        } catch(e) { this.nodes = []; }
+            if (res.status !== 404) console.warn(`[CampaignEditor] loadCampaign(${name}) HTTP ${res.status}`);
+        } catch(e) { console.warn('[CampaignEditor] loadCampaign failed:', e); }
+        this.nodes = [];
+        this.rebuildConnections();
     }
 
     rebuildConnections() {
@@ -1112,12 +1199,25 @@ class CampaignEditor {
                 
                 // Level file selector (filtered by engine type)
                 const engineType = node.engineType || 'rpg-topdown';
-                const levelsForEngine = this.availableLevelsByEngine[engineType] || [];
-                const levelOpts = levelsForEngine.length > 0 
+                let levelsForEngine = this.availableLevelsByEngine[engineType] || [];
+                if (engineType === 'unified-3d') {
+                    levelsForEngine = [...new Set([
+                        ...(this.availableLevelsByEngine['unified-3d'] || []),
+                        ...(this.availableLevelsByEngine[node.mode || 'fps-3d'] || []),
+                        ...(this.availableLevelsByEngine['topdown-3d'] || []),
+                        ...(this.availableLevelsByEngine['fps-3d'] || []),
+                        ...(this.availableLevelsByEngine['platformer-3d'] || [])
+                    ])];
+                }
+                const levelOpts = levelsForEngine.length > 0
                     ? levelsForEngine.map(l => ({ val: l, label: l }))
                     : [{ val: '', label: 'No levels found for this engine' }];
                 createInput("Level File", "levelId", "select", levelOpts);
-                
+                // Explicit path/project so the runtime resolves deterministically
+                // (adapters only fall back to heuristics when both are absent).
+                createInput("Level Path (optional)", "levelPath");
+                createInput("Project (3D, optional)", "project");
+
                 // Add button to open level editor
                 const levelBtn = document.createElement('button');
                 levelBtn.className = 'btn-full';
@@ -1454,7 +1554,7 @@ class CampaignEditor {
         this.updatePositions();
         this.pushHistory();
     }
-    async validate() {
+    async validate(opts = {}) {
         // Clear previous validation
         this.validationResults = null;
         this.nodeElements.forEach(el => {
@@ -1462,45 +1562,45 @@ class CampaignEditor {
             const badge = el.querySelector('.validation-badge');
             if (badge) badge.remove();
         });
-        
-        // Use CampaignValidator
+
+        // Use CampaignValidator (structured errors carry nodeId when known,
+        // falling back to the legacy /Node 'id'/ message parse).
         const result = await this.validator.validate({ nodes: this.nodes });
-        
+
         // Store results
         this.validationResults = {
             ...result,
             nodeErrors: {}
         };
-        
-        // Parse errors to associate with nodes
+
+        const pushErr = (nodeId, msg) => {
+            if (!this.validationResults.nodeErrors[nodeId]) this.validationResults.nodeErrors[nodeId] = [];
+            this.validationResults.nodeErrors[nodeId].push(msg);
+        };
+        (result.structuredErrors || []).forEach(se => { if (se.nodeId) pushErr(se.nodeId, se.message); });
         result.errors.forEach(err => {
             const match = err.match(/Node '([^']+)'/);
             if (match) {
-                const nodeName = match[1];
-                const node = this.nodes.find(n => n.id === nodeName || n.name === nodeName);
-                if (node) {
-                    if (!this.validationResults.nodeErrors[node.id]) {
-                        this.validationResults.nodeErrors[node.id] = [];
-                    }
-                    this.validationResults.nodeErrors[node.id].push(err);
-                }
+                const node = this.nodes.find(n => n.id === match[1] || n.name === match[1]);
+                if (node && !(this.validationResults.nodeErrors[node.id] || []).includes(err)) pushErr(node.id, err);
             }
         });
-        
+
         // Re-render to show badges
         this.renderGraph();
-        
-        // Show toast summary
-        if (result.errors.length > 0) {
-            this.showToast(`${result.errors.length} error(s) found`, true, false);
-        } else if (result.warnings.length > 0) {
-            this.showToast(`${result.warnings.length} warning(s)`, false, false);
-        } else {
-            this.showToast('Campaign is valid!', false, true);
+
+        if (!opts.quiet) {
+            // Show toast summary (no modal alert; full report via Tools menu)
+            if (result.errors.length > 0) {
+                this.showToast(`${result.errors.length} error(s) found — see Tools ▸ Validate for details`, true, false);
+            } else if (result.warnings.length > 0) {
+                this.showToast(`${result.warnings.length} warning(s)`, false, false);
+            } else {
+                this.showToast('Campaign is valid!', false, true);
+            }
+            this._showValidationReport(result);
         }
-        
-        // Show detailed report
-        this._showValidationReport(result);
+        return result;
     }
     
     _showValidationReport(result) {
@@ -1564,14 +1664,17 @@ class CampaignEditor {
     }
     async save() {
         try {
-            await this.validate();
-            const issueCount = (this.validationResults && this.validationResults.errors) ? this.validationResults.errors.length : 0;
+            // Quiet validation: badges + toast, no modal alert on every save.
+            const result = await this.validate({ quiet: true });
+            const issueCount = result.errors.length;
 
-            // Use new campaigns API
-            const campaignData = {
-                metadata: this.campaignMetadata,
-                nodes: this.nodes
-            };
+            // Canonical single-path save (server owns normalization/validation).
+            // Sugar nodes expand to level nodes so only executable types hit disk.
+            const expandedNodes = expandSugarNodes(this.nodes);
+            const campaignData = window.CampaignFormat
+                ? window.CampaignFormat.normalizeCampaign({ metadata: this.campaignMetadata, nodes: expandedNodes }, this.campaignName)
+                : { schemaVersion: 2, metadata: this.campaignMetadata, nodes: expandedNodes };
+            if (window.CampaignFormat) campaignData.metadata.id = this.campaignName;
 
             const res = await fetch(`/api/campaigns/${encodeURIComponent(this.campaignName)}`, {
                 method: 'POST',
@@ -1582,16 +1685,8 @@ class CampaignEditor {
                 const errText = await res.text().catch(() => '');
                 throw new Error(`HTTP ${res.status}${errText ? `: ${errText}` : ''}`);
             }
-
-            // Also save to legacy endpoint for backward compatibility
-            const legacyRes = await fetch('/api/campaign', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(this.nodes)
-            });
-            if (!legacyRes.ok) {
-                console.warn(`[CampaignEditor] Legacy /api/campaign save returned HTTP ${legacyRes.status}`);
-            }
+            // Reflect exactly what the server stored (normalized ids/values).
+            if (campaignData.nodes) { this.nodes = campaignData.nodes; this.rebuildConnections(); }
 
             // Broadcast to integration system
             this.broadcastUpdate('saved');
@@ -1735,13 +1830,11 @@ window.runCampaign = async () => {
                 slotId = targetSlot.slotId || 1;
                 const nodes = window.editor.nodes || [];
                 const startNode = nodes.find(n => n.type === 'start')?.id || 'start';
-                const nodesMap = {};
-                nodes.forEach((n, idx) => { nodesMap[n.id || `node_${idx}`] = n; });
                 targetSlot.load(campaignId, {
                     name: window.editor.campaignMetadata?.name || campaignId,
                     description: window.editor.campaignMetadata?.description || '',
                     startNode,
-                    nodes: nodesMap
+                    nodes
                 }, 'Tester');
                 await SlotManager.saveSlot(targetSlot);
             } catch (slotErr) {
@@ -2040,7 +2133,12 @@ function closeLoadDialog() {
 }
 
 window.exportCampaign = () => {
-    const data = JSON.stringify(window.editor.nodes, null, 2);
+    const payload = window.CampaignFormat
+        ? window.CampaignFormat.normalizeCampaign(
+            { metadata: window.editor.campaignMetadata, nodes: expandSugarNodes(window.editor.nodes) },
+            window.editor.campaignName)
+        : { metadata: window.editor.campaignMetadata, nodes: window.editor.nodes };
+    const data = JSON.stringify(payload, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

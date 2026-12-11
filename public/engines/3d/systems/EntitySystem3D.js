@@ -145,8 +145,18 @@ export default class EntitySystem3D {
      * @param {object} def  Entity definition (see file header)
      * @returns {Promise<Entity3D>}
      */
+    _makeEntityId() {
+        let id;
+        do {
+            id = `entity_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+        } while (this._entities.has(id));
+        return id;
+    }
+
     async spawnEntity(def) {
-        const id   = def.id || `entity_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        // `let` (not const): a colliding authored id is re-keyed below with a
+        // numeric suffix, and frozen random ids never collide in practice.
+        let id = def.id || this._makeEntityId();
         const pos  = def.position || [0, 0, 0];
         const rot  = def.rotation || [0, 0, 0, 1];
         const scl  = def.scale    || [1, 1, 1];

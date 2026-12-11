@@ -1627,5 +1627,14 @@
   "weather": "none",
   "lighting": "day",
   "shader": "default",
-  "parallaxLayers": []
+  "parallaxLayers": [],
+  "schemaVersion": 1,
+  "version": "1.0",
+  "engineType": "platformer-2d",
+  "spawnX": 64,
+  "spawnY": 480,
+  "exit": {
+    "x": 35,
+    "y": 15
+  }
 }

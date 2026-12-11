@@ -422,27 +422,23 @@
 
             async loadCampaigns() {
                 try {
-                    const res = await fetch('/api/campaigns/list');
+                    // GET /api/campaigns already returns full metadata for
+                    // every campaign (no N+1 fetches). Engine badges need
+                    // node types, so fetch bodies only when metadata lacks them.
+                    const res = await fetch('/api/campaigns');
                     if (res.ok) {
-                        const data = await res.json();
-                        
-                        // Load full campaign data
-                        this.campaigns = [];
-                        for (const campaignName of data.campaigns) {
-                            try {
-                                const campaignRes = await fetch(`/api/campaigns/${campaignName}`);
-                                if (campaignRes.ok) {
-                                    const campaignData = await campaignRes.json();
-                                    this.campaigns.push({
-                                        id: campaignName,
-                                        ...campaignData
-                                    });
-                                }
-                            } catch (e) {
-                                console.error(`Failed to load campaign ${campaignName}:`, e);
+                        const list = await res.json();
+                        this.campaigns = await Promise.all((Array.isArray(list) ? list : []).map(async (c) => {
+                            const id = (c.file || '').replace(/\.json$/i, '');
+                            let nodes = c.nodes || [];
+                            if (!nodes.length) {
+                                try {
+                                    const r = await fetch(`/api/campaigns/${encodeURIComponent(id)}`);
+                                    if (r.ok) nodes = (await r.json()).nodes || [];
+                                } catch (e) { /* badges just stay empty */ }
                             }
-                        }
-                        
+                            return { id, ...c, nodes };
+                        }));
                         this.renderCampaigns();
                     } else {
                         this.renderEmpty('Failed to load campaigns');
@@ -482,11 +478,12 @@
                         progress = `${percent}%`;
                     }
                     
+                    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
                     return `
-                        <div class="campaign-card" data-campaign="${campaign.id}">
-                            ${progress ? `<div class="campaign-progress">${progress}</div>` : ''}
-                            <div class="campaign-name">${metadata.name || campaign.id}</div>
-                            <div class="campaign-description">${metadata.description || 'No description available'}</div>
+                        <div class="campaign-card" data-campaign="${esc(campaign.id)}">
+                            ${progress ? `<div class="campaign-progress">${esc(progress)}</div>` : ''}
+                            <div class="campaign-name">${esc(metadata.name || campaign.id)}</div>
+                            <div class="campaign-description">${esc(metadata.description || 'No description available')}</div>
                             <div class="campaign-engines">
                                 ${Array.from(engineTypes).map(engine => {
                                     const badge = engine === 'rpg-topdown' ? 'RPG' :
@@ -496,13 +493,13 @@
                                                   engine === 'topdown-3d' ? '3D TD' :
                                                   engine === 'platformer-3d' ? '3D PLT' :
                                                   engine === 'unified-3d' ? '3D' : engine.toUpperCase();
-                                    return `<span class="engine-badge ${engine}">${badge}</span>`;
+                                    return `<span class="engine-badge ${esc(engine)}">${esc(badge)}</span>`;
                                 }).join('')}
                             </div>
                             <div class="campaign-meta">
-                                <span>By: ${metadata.author || 'Unknown'}</span>
+                                <span>By: ${esc(metadata.author || 'Unknown')}</span>
                                 <span>Nodes: ${nodes.length}</span>
-                                <span>v${metadata.version || '1.0.0'}</span>
+                                <span>v${esc(metadata.version || '1.0.0')}</span>
                             </div>
                         </div>
                     `;
@@ -547,20 +544,27 @@
             }
 
             async loadSaveState() {
+                // Progress comes from the SELECTED SLOT (server/localStorage
+                // via SlotManager), falling back to the per-user campaign
+                // state file for the Continue button only.
                 try {
-                    const res = await fetch(`/api/campaign-state/${this.username}`);
-                    if (res.ok) {
-                        this.campaignState = await res.json();
-                        console.log('Loaded campaign state:', this.campaignState);
-                        
-                        // Re-render to show progress
-                        if (this.campaigns.length > 0) {
-                            this.renderCampaigns();
-                        }
+                    const slot = await SlotManager.getSlot(this.selectedSlot || 1);
+                    if (slot && !slot.isEmpty && slot.campaign) {
+                        this.campaignState = {
+                            campaignId: slot.campaign.file,
+                            completedNodes: slot.campaign.completedNodes || [],
+                        };
                     }
-                } catch (e) {
-                    console.log('No saved campaign state');
+                } catch (e) { this.campaignState = null; }
+                if (!this.campaignState) {
+                    try {
+                        const res = await fetch(`/api/campaign-state/${encodeURIComponent(this.username)}`);
+                        if (res.ok) this.campaignState = await res.json();
+                    } catch (e) {
+                        console.log('No saved campaign state');
+                    }
                 }
+                if (this.campaigns.length > 0) this.renderCampaigns();
             }
 
             setupListeners() {
@@ -588,19 +592,15 @@
                     }
                 });
                 
-                // Delete save button
+                // Delete save button: clears the SELECTED SLOT plus the
+                // per-user campaign-state file (real DELETE, no {} tombstone).
                 document.getElementById('btn-delete-save').addEventListener('click', async () => {
                     if (!confirm('Delete save data for this campaign? This cannot be undone.')) {
                         return;
                     }
-                    
                     try {
-                        await fetch(`/api/campaign-state/${this.username}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({})
-                        });
-                        
+                        await SlotManager.deleteSlot(this.selectedSlot || 1).catch(() => {});
+                        await fetch(`/api/campaign-state/${encodeURIComponent(this.username)}`, { method: 'DELETE' }).catch(() => {});
                         this.campaignState = null;
                         alert('Save data deleted');
                         this.loadSaveState();
@@ -628,14 +628,12 @@
                     if (!continueMode || slot.isEmpty || slot.campaign?.file !== campaignId) {
                         const nodes = Array.isArray(campaign?.nodes) ? campaign.nodes : [];
                         const startNode = nodes.find(n => n.type === 'start')?.id || 'start';
-                        const nodesMap = {};
-                        nodes.forEach((n, idx) => { nodesMap[n.id || `node_${idx}`] = n; });
                         slot = new CampaignSlot(slotId);
                         slot.load(campaignId, {
                             name: campaign?.metadata?.name || campaign?.name || campaignId,
                             description: campaign?.metadata?.description || '',
                             startNode,
-                            nodes: nodesMap
+                            nodes
                         }, this.username || 'Player');
                         await SlotManager.saveSlot(slot);
                     }

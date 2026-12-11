@@ -1,7 +1,7 @@
 {
   "width": 30,
   "height": 20,
-  "type": "topdown",
+  "type": "rpg-topdown",
   "tilesetPath": "WORLD_PIXEL_ART",
   "layers": [
     [
@@ -1214,7 +1214,10 @@
     "x": 5,
     "y": 5
   },
-  "exit": null,
+  "exit": {
+    "x": 29,
+    "y": 19
+  },
   "weather": "none",
   "lighting": "day",
   "layerProps": [
@@ -1225,5 +1228,14 @@
     }
   ],
   "name": "level4",
-  "engineType": "rpg-topdown"
+  "engineType": "rpg-topdown",
+  "schemaVersion": 1,
+  "version": "1.0",
+  "id": "level4",
+  "spawnX": 240,
+  "spawnY": 240,
+  "goal": {
+    "x": 29,
+    "y": 19
+  }
 }

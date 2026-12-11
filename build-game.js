@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync, execFileSync } = require('child_process');
 const { bakeVoxToGlb } = require('./scripts/voxel-baker');
+const { GAME_SERVER_SOURCE } = require('./scripts/game-server-template');
 
 // All engine types recognized by the build system
 const VALID_ENGINE_TYPES = new Set([
@@ -139,6 +140,15 @@ try {
         const src = path.join(PROJECT_DIR, dir);
         if (fs.existsSync(src)) copyRecursiveSync(src, path.join(GAME_PUBLIC, dir));
     });
+
+    // Campaign definitions: <project>/campaigns/<id>.json ships as
+    // public/campaigns/<id>.json (the exported server's primary lookup dir).
+    // Previously this directory was dropped from exports entirely.
+    const projectCampaigns = path.join(PROJECT_DIR, 'campaigns');
+    if (fs.existsSync(projectCampaigns)) {
+        copyRecursiveSync(projectCampaigns, path.join(GAME_PUBLIC, 'campaigns'));
+        console.log('[BUILDER] Copied project campaigns/...');
+    }
     
     // Palette files
     fs.readdirSync(PROJECT_DIR).filter(f => f.endsWith('.pal.json')).forEach(f => {
@@ -158,49 +168,11 @@ try {
     }
 
     // 4. Runtime Server
-    const serverCode = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'); // Use project server.js as base
-    // Actually, build-game.js used to generate a simplified server. 
-    // Let's stick to the generated one for now but modularize it later.
-    const genServer = `
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const fs = require('fs');
-const app = express();
-const PORT = process.env.PORT || 3000;
-app.use(cors({ origin: ['http://localhost:3000', 'null'] }));
-app.use(express.json({ limit: '50mb' }));
-const isElectron = process.versions.hasOwnProperty('electron');
-let userDataPath = isElectron ? path.join(require('electron').app.getPath('userData'), 'SaveData') : path.join(__dirname, 'saves');
-if (!fs.existsSync(userDataPath)) fs.mkdirSync(userDataPath, { recursive: true });
-app.use(express.static(path.join(__dirname, 'public')));
-const safeName = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, '');
-app.get('/api/save/:u/:s', (req, res) => {
-    const f = path.join(userDataPath, safeName(req.params.u) + '_' + safeName(req.params.s) + '.json');
-    try {
-        const raw = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
-        let data = {};
-        if (raw) {
-            try { data = JSON.parse(raw); } catch (e) { data = {}; }
-        }
-        res.json(data);
-    } catch (e) {
-        console.error('[BuildServer] Failed to read save:', e);
-        res.status(500).json({ error: 'Failed to read save' });
-    }
-});
-app.post('/api/save/:u/:s', (req, res) => {
-    try {
-        fs.writeFileSync(path.join(userDataPath, safeName(req.params.u) + '_' + safeName(req.params.s) + '.json'), JSON.stringify(req.body));
-        res.json({ success: true });
-    } catch (e) {
-        console.error('[BuildServer] Failed to write save:', e);
-        res.status(500).json({ error: 'Failed to write save' });
-    }
-});
-app.listen(PORT, () => console.log(\`Game running on \${PORT}\`));
-    `;
-    fs.writeFileSync(path.join(DIST_DIR, 'server.js'), genServer);
+    // Campaign-parity minimal server (see scripts/game-server-template.js):
+    // implements /api/campaigns*, /api/campaign-state, /api/slots,
+    // /api/skills, /api/variables, /api/achievements, /api/cutscenes/:id
+    // file-backed under the game's data dir, plus the original /api/save.
+    fs.writeFileSync(path.join(DIST_DIR, 'server.js'), GAME_SERVER_SOURCE);
 
     // 5. Electron Entry
     const electronMain = `

@@ -671,5 +671,15 @@
   ],
   "decorations": [],
   "background": "#16213e",
-  "name": "platformer_demo"
+  "name": "platformer_demo",
+  "schemaVersion": 1,
+  "version": "1.0",
+  "id": "platformer_demo",
+  "type": "platformer-2d",
+  "spawnX": 64,
+  "spawnY": 384,
+  "exit": {
+    "x": 17,
+    "y": 11
+  }
 }

@@ -1,7 +1,7 @@
 {
   "width": 40,
   "height": 20,
-  "type": "topdown",
+  "type": "rpg-topdown",
   "tilesetPath": "WORLD_PIXEL_ART",
   "layers": [
     [
@@ -1626,5 +1626,14 @@
   "weather": "none",
   "lighting": "day",
   "shader": "default",
-  "engineType": "rpg-topdown"
+  "engineType": "rpg-topdown",
+  "schemaVersion": 1,
+  "version": "1.0",
+  "id": "level1",
+  "spawnX": 96,
+  "spawnY": 720,
+  "exit": {
+    "x": 35,
+    "y": 15
+  }
 }

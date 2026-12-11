@@ -7,6 +7,7 @@ const PROJECTS_ROOT = path.resolve(__dirname, '..', '..', 'projects');
 const { resolveUnderRoot } = require('../utils/pathGuard');
 const safeFs = require('../utils/safeFs');
 const fsUtils = require('../utils/fsUtils');
+const LevelFormat = require('../../public/shared/LevelFormat');
 
 function sanitizeProjectName(name) {
     return (name || '').replace(/[^a-zA-Z0-9 \-_]/g, '').trim();
@@ -25,68 +26,24 @@ function isSafeLevelId(value) {
 }
 
 function isValidEngineType(value) {
-    return ['rpg-topdown', 'iso-pixel', 'platformer-2d', 'topdown-3d', 'fps-3d', 'platformer-3d', 'unified-3d'].includes(value);
+    return LevelFormat.VALID_ENGINE_TYPES.includes(value);
 }
 
 function normalizeEngineType(rawType) {
-    if (!rawType || typeof rawType !== 'string') return null;
-    if (rawType === 'rpg-topdown' || rawType === 'topdown' || rawType === 'rpg') return 'rpg-topdown';
-    if (rawType === 'iso-pixel' || rawType === 'iso' || rawType === 'isometric') return 'iso-pixel';
-    if (rawType === 'platformer-2d' || rawType === 'platformer' || rawType === 'plt') return 'platformer-2d';
-    return null;
+    return LevelFormat.normalizeEngineType(rawType);
 }
 
 function inferEngineTypeFromLevelData(data) {
-    if (!data || typeof data !== 'object') return 'rpg-topdown';
-    const normalized = normalizeEngineType(data.engineType || data.type || data.metadata?.engineType || data.metadata?.type);
-    if (normalized) return normalized;
-
-    if (data.spawn && typeof data.spawn === 'object' && Array.isArray(data.collision) && !Array.isArray(data.layers)) {
-        return 'platformer-2d';
-    }
-    if (Array.isArray(data.grid)) {
-        return 'iso-pixel';
-    }
-    if (Array.isArray(data.layers)) {
-        return 'rpg-topdown';
-    }
-    return 'rpg-topdown';
+    return LevelFormat.inferEngineType(data);
 }
 
-function normalizeLevelPayload(payload, forcedEngineType = null) {
-    const level = (payload && typeof payload === 'object' && !Array.isArray(payload)) ? { ...payload } : {};
-    const engineType = forcedEngineType || inferEngineTypeFromLevelData(level);
-    level.engineType = engineType;
-    if (!level.type) {
-        level.type = engineType === 'iso-pixel' ? 'isometric' : engineType;
-    }
-    // Canonical level guarantees (F-LEVEL): name/id/version defaults + spawn/goal normalization
-    if (!level.name && level.metadata?.name) level.name = level.metadata.name;
-    if (!level.version) level.version = '1.0';
-    // Normalize spawn: object {x,y} wins; pixel spawnX/spawnY -> spawn object (tile->pixel conversion handled by runtime)
-    if (!level.spawn || typeof level.spawn !== 'object') {
-        if (typeof level.spawnX === 'number' && typeof level.spawnY === 'number') {
-            level.spawn = { x: level.spawnX, y: level.spawnY };
-        } else if (level.spawn == null) {
-            level.spawn = { x: 0, y: 0 };
-        }
-    }
-    if (level.spawn && typeof level.spawn === 'object') {
-        level.spawn = { x: Number(level.spawn.x) || 0, y: Number(level.spawn.y) || 0 };
-        // Keep legacy spawnX/spawnY in sync (pixels)
-        if (level.spawnX === undefined) level.spawnX = level.spawn.x;
-        if (level.spawnY === undefined) level.spawnY = level.spawn.y;
-    }
-    // Normalize goal/exit: goal wins, copy to exit for compat
-    const goal = level.goal || level.exit || null;
-    if (goal && typeof goal === 'object' && Number.isFinite(goal.x)) {
-        level.goal = { x: Number(goal.x), y: Number(goal.y) || 0 };
-        if (!level.exit) level.exit = { ...level.goal };
-    } else {
-        // Levels without goal/exit cannot be completed — default far corner so they remain loadable but clearly incomplete
-        if (!level.goal && !level.exit) level.goal = { x: 0, y: 0 };
-    }
-    return level;
+function normalizeLevelPayload(payload, forcedEngineType = null, fallbackId = null) {
+    const level = (payload && typeof payload === 'object' && !Array.isArray(payload)) ? payload : {};
+    return LevelFormat.normalizeLevel(level, fallbackId, forcedEngineType);
+}
+
+function validateLevelPayload(level) {
+    return LevelFormat.validateLevel(level);
 }
 
 function resolveProjectPath(project) {
@@ -166,11 +123,12 @@ router.post('/save-level', async (req, res) => {
         await fs.mkdir(levelDir, { recursive: true });
         
         // Save level
-        const normalizedData = normalizeLevelPayload(data, 'platformer-2d');
+        const normalizedData = normalizeLevelPayload(data, 'platformer-2d', levelId);
+        const problems = validateLevelPayload(normalizedData);
         await safeFs.safeWriteFullPath(levelDir, levelPath, JSON.stringify(normalizedData, null, 2), 'utf8');
-        
+
         console.log(`[SaveLevel] Saved ${levelId} to ${project}`);
-        res.json({ success: true, path: levelPath });
+        res.json({ success: true, path: levelPath, warnings: problems });
     } catch (error) {
         console.error('[SaveLevel] Error:', error);
         res.status(500).json({ error: error.message });
@@ -257,9 +215,20 @@ router.get('/levels/:filename', async (req, res) => {
     const filePath = path.join(targetDir, safeName);
     try {
         const data = await fs.readFile(filePath, 'utf8');
-        let _p; try { _p = JSON.parse(data); } catch { return res.status(500).json({ error: 'Level file corrupted' }); } res.json(_p);
+        let parsed;
+        try { parsed = JSON.parse(data); }
+        catch { return res.status(500).json({ error: 'Level file corrupted', code: 'INVALID_JSON' }); }
+        const levelId = safeName.replace(/\.json$/, '');
+        try {
+            const normalized = normalizeLevelPayload(parsed, null, levelId);
+            normalized.id = levelId;
+            res.json(normalized);
+        } catch (e) {
+            res.status(500).json({ error: 'Level file has an invalid shape', code: 'INVALID_SHAPE' });
+        }
     } catch (err) {
-        res.status(404).json({ error: 'Level not found' });
+        if (err.code === 'ENOENT') return res.status(404).json({ error: 'Level not found' });
+        res.status(500).json({ error: 'Failed to load level' });
     }
 });
 // Save level (generic)
@@ -279,15 +248,21 @@ router.post('/levels/:filename', async (req, res) => {
     console.log(`[SERVER] Attempting to save level to (ABSOLUTE): ${filePath}`);
     
     try {
+        if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+            return res.status(400).json({ error: 'Invalid level body' });
+        }
         await fsUtils.ensureDir(path.dirname(filePath));
         console.log(`[SERVER] Directory verified: ${path.dirname(filePath)}`);
-        const normalizedLevel = normalizeLevelPayload(req.body);
+        const levelId = safeName.replace(/\.json$/, '');
+        const normalizedLevel = normalizeLevelPayload(req.body, null, levelId);
+        normalizedLevel.id = levelId;
+        const problems = validateLevelPayload(normalizedLevel);
         await safeFs.safeWriteFullPath(targetDir, filePath, JSON.stringify(normalizedLevel, null, 2), 'utf8');
         console.log(`[SERVER] Level saved successfully: ${safeName}`);
-        res.json({ success: true });
+        res.json({ success: true, warnings: problems });
     } catch (e) {
         console.error(`[SERVER] Error saving level: ${e.message}`);
-        res.status(500).json({ error: e.message });
+        res.status(500).json({ error: 'Failed to save level' });
     }
 });
 
@@ -416,6 +391,7 @@ module.exports = router;
 // Additive exports for in-process reuse by headless callers (e.g.
 // projectvertex) — mirrors the pattern already used in levels3d.js.
 module.exports.normalizeLevelPayload = normalizeLevelPayload;
+module.exports.validateLevelPayload = validateLevelPayload;
 module.exports.inferEngineTypeFromLevelData = inferEngineTypeFromLevelData;
 module.exports.isSafeLevelId = isSafeLevelId;
 module.exports.resolveProjectPath = resolveProjectPath;

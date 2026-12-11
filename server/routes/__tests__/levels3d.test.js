@@ -86,6 +86,8 @@ test('POST /api/levels3d/:project/:level — rejects invalid engine type', async
     engineType: 'platformer-2d',
   });
   assert.equal(res.status, 400);
+  assert.equal(res.data.error, 'Invalid level data');
+  assert.doesNotMatch(String(res.data.error), /Invalid engineType|platformer-2d/);
 });
 
 test('GET /api/levels3d/:project/:level — reads back saved level', async () => {

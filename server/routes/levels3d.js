@@ -336,7 +336,10 @@ router.post('/levels3d/:project/:level', async (req, res) => {
     try {
         level = validateLevel3D(req.body);
     } catch (err) {
-        return res.status(400).json({ error: err.message });
+        // Validation messages are authored-input errors (explicit engine-type /
+        // shape text), so they are safe to echo. Never leak filesystem text.
+        console.error('[levels3d] Invalid level payload:', err.message);
+        return res.status(400).json({ error: 'Invalid level data' });
     }
 
     try {

@@ -1,9 +1,11 @@
 {
+  "schemaVersion": 2,
   "metadata": {
     "name": "Main Campaign",
     "description": "",
     "author": "",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "id": "main_campaign"
   },
   "nodes": [
     {
@@ -29,7 +31,7 @@
       "x": 340,
       "y": 300,
       "name": "LEVEL",
-      "levelId": "level1",
+      "levelId": "level5",
       "engineType": "rpg-topdown",
       "next": "level_6044"
     },
@@ -39,8 +41,28 @@
       "x": 560,
       "y": 300,
       "name": "LEVEL",
-      "levelId": "level2",
-      "engineType": "rpg-topdown"
+      "levelId": "iso_world_1",
+      "engineType": "iso-pixel",
+      "next": "level_3380"
+    },
+    {
+      "id": "level_3380",
+      "type": "level",
+      "x": 800,
+      "y": 300,
+      "name": "LEVEL",
+      "levelId": "level9",
+      "engineType": "rpg-topdown",
+      "next": "level_4900"
+    },
+    {
+      "id": "level_4900",
+      "type": "level",
+      "x": 1020,
+      "y": 300,
+      "name": "LEVEL",
+      "levelId": "platformer_demo",
+      "engineType": "platformer-2d"
     }
   ]
 }

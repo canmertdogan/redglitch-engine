@@ -1,7 +1,7 @@
 {
   "width": 30,
   "height": 30,
-  "type": "iso-pixel",
+  "type": "isometric",
   "layers": [
     [
       142,
@@ -21656,7 +21656,14 @@
       0
     ]
   ],
-  "decorations": [],
+  "decorations": [
+    {
+      "x": 27,
+      "y": 27,
+      "type": "exit",
+      "data": ""
+    }
+  ],
   "lights": [],
   "occlusion": {
     "0": -127,
@@ -23509,5 +23516,26 @@
     }
   },
   "savedAt": "2026-02-07T17:36:10.368Z",
-  "engineType": "iso-pixel"
+  "engineType": "iso-pixel",
+  "schemaVersion": 1,
+  "version": "1.0",
+  "id": "iso_world_1",
+  "spawn": {
+    "x": 1,
+    "y": 1
+  },
+  "spawnPoint": {
+    "x": 1,
+    "y": 1
+  },
+  "goal": {
+    "x": 27,
+    "y": 27
+  },
+  "exit": {
+    "x": 27,
+    "y": 27
+  },
+  "spawnX": 32,
+  "spawnY": 32
 }

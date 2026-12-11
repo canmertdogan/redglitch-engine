@@ -178,10 +178,9 @@ async function selectCampaign(campaign) {
 
         const nodesArr = Array.isArray(fullData?.nodes) ? fullData.nodes : [];
         const startNode = nodesArr.find(n => n.type === 'start')?.id || 'start_node';
-        const nodesMap = {};
-        nodesArr.forEach((n, idx) => { nodesMap[n.id || `node_${idx}`] = n; });
 
-        // Create new slot with full campaign metadata & graph structure
+        // Create new slot with full campaign metadata & graph structure.
+        // nodes is an ARRAY (canonical); CampaignSlot also accepts a map.
         const slot = new CampaignSlot(slotId);
         slot.load(
             campaignId,
@@ -189,7 +188,7 @@ async function selectCampaign(campaign) {
                 name: fullData?.metadata?.name || fullData?.name || campaign.name || campaignId,
                 description: fullData?.metadata?.description || fullData?.description || campaign.description || '',
                 startNode,
-                nodes: nodesMap
+                nodes: nodesArr
             },
             localStorage.getItem('redglitch_username') || 'Player'
         );
