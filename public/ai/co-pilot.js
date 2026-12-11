@@ -14,7 +14,9 @@ export class CoPilot {
         this.preferences = this.loadPreferences();
         this.chaosInterval = null;
         this.idleInterval = null;
-        
+        this._listeners = [];
+        this.destroyed = false;
+
         this.setupListeners();
         this.startIdleMonitor();
         this.registerInternalTools();
@@ -43,7 +45,7 @@ export class CoPilot {
     }
 
     startChaosMode() {
-        if (this.chaosInterval) return;
+        if (this.destroyed || this.chaosInterval) return;
         this.suggest("GRRR... CHAOS MODE ENGAGED! I'm going to try and break your game now. Buckle up.");
         
         this.chaosInterval = setInterval(async () => {
@@ -66,7 +68,14 @@ export class CoPilot {
         if (this.chaosInterval) {
             clearInterval(this.chaosInterval);
             this.chaosInterval = null;
-            this.suggest("Chaos mode disengaged. Your engine survived... for now.");
+            if (!this.destroyed) this.suggest("Chaos mode disengaged. Your engine survived... for now.");
+        }
+    }
+
+    _clearChaosInterval() {
+        if (this.chaosInterval) {
+            clearInterval(this.chaosInterval);
+            this.chaosInterval = null;
         }
     }
 
@@ -89,20 +98,49 @@ export class CoPilot {
     }
 
     setupListeners() {
-        if (!this.eventBus) return;
+        if (!this.eventBus || this.destroyed || this._listeners.length) return;
+
+        const onAny = (event) => {
+            if (this.destroyed || !this.enabled) return;
+            this.handleEvent(event);
+        };
+        const onError = (data) => {
+            if (this.destroyed) return;
+            this.handleError(data);
+        };
 
         // Listen for all studio events to learn patterns
-        this.eventBus.on('*', (event) => {
-            if (!this.enabled) return;
-            this.handleEvent(event);
-        });
+        this.eventBus.on('*', onAny);
+        this._listeners.push({ event: '*', handler: onAny });
 
         // Listen for errors specifically
-        this.eventBus.on('system:error', (data) => this.handleError(data));
-        this.eventBus.on('editor:error', (data) => this.handleError(data));
+        this.eventBus.on('system:error', onError);
+        this._listeners.push({ event: 'system:error', handler: onError });
+        this.eventBus.on('editor:error', onError);
+        this._listeners.push({ event: 'editor:error', handler: onError });
+    }
+
+    /**
+     * Remove EventBus subscriptions and stop every timer this instance owns.
+     * Idempotent; safe to call from RedglitchAI.destroy()/setEnabled(false).
+     */
+    destroy() {
+        if (this.destroyed) return;
+        this.destroyed = true;
+        this.enabled = false;
+        this._clearChaosInterval();
+        this.stopIdleMonitor();
+        if (this.eventBus) {
+            for (const { event, handler } of this._listeners) {
+                try { this.eventBus.off(event, handler); } catch (_) { /* shim without off */ }
+            }
+        }
+        this._listeners = [];
+        this.actionHistory = [];
     }
 
     handleEvent(event) {
+        if (this.destroyed || !event) return;
         this.lastActionTime = Date.now();
         this.actionHistory.push({ type: event.type, timestamp: event.timestamp });
         if (this.actionHistory.length > 20) this.actionHistory.shift();
@@ -124,7 +162,7 @@ export class CoPilot {
     }
 
     handleError(error) {
-        if (!this.enabled) return;
+        if (this.destroyed || !this.enabled) return;
         console.log("[Co-Pilot] Error detected:", error);
         this.suggest(`Grrr! I detected an error: ${error.message || 'Unknown error'}. Want me to analyze and try to fix it?`, [
             { label: 'Fix it for me', action: 'ai.analyzeError', args: { error } },
@@ -133,6 +171,7 @@ export class CoPilot {
     }
 
     startIdleMonitor() {
+        if (this.destroyed) return;
         if (this.idleInterval) clearInterval(this.idleInterval);
         this.idleInterval = setInterval(() => {
             try {
@@ -163,10 +202,10 @@ export class CoPilot {
      * Show a proactive suggestion to the user.
      */
     suggest(text, actions = []) {
-        if (!this.enabled) return;
+        if (this.destroyed || !this.enabled || !this.eventBus) return;
         this.eventBus.emit('ai:suggestion', { text, actions });
         // Also use TTS if available
-        if (window.RedglitchThoughtVisualizer) {
+        if (typeof window !== 'undefined' && window.RedglitchThoughtVisualizer) {
             window.RedglitchThoughtVisualizer.speak(text);
         }
     }

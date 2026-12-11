@@ -19,6 +19,28 @@ function memoryStorage(initial = {}) {
     };
 }
 
+function createFakeBus() {
+    const subs = new Map();
+    return {
+        subs,
+        on(event, handler) {
+            if (!subs.has(event)) subs.set(event, []);
+            subs.get(event).push(handler);
+        },
+        off(event, handler) {
+            const list = subs.get(event) || [];
+            const idx = list.indexOf(handler);
+            if (idx !== -1) list.splice(idx, 1);
+        },
+        emit(event, data) {
+            const eventData = { type: event, data };
+            for (const h of [...(subs.get(event) || [])]) h(eventData);
+            for (const h of [...(subs.get('*') || [])]) h(eventData);
+        },
+        listenerCount(event) { return (subs.get(event) || []).length; },
+    };
+}
+
 test('EventBus parent hub relays sibling iframe postMessages without echoing back to sender', () => {
     const prevWindow = globalThis.window;
     const prevDocument = globalThis.document;
@@ -188,6 +210,100 @@ test('RedglitchAI works in easy mode, includes tool-fence format prompt, and pla
     }
 });
 
+test('CoPilot.destroy unsubscribes listeners, stops timers, and silences events', async () => {
+    const prevWindow = globalThis.window;
+    const prevStorage = globalThis.localStorage;
+    const prevDocument = globalThis.document;
+    globalThis.localStorage = memoryStorage();
+    globalThis.window = { location: { pathname: '/tools.html', origin: 'http://localhost:3000' }, localStorage: globalThis.localStorage };
+    globalThis.document = { createElement: () => ({}), head: { appendChild: () => {} } };
+
+    try {
+        const { CoPilot } = await import('./co-pilot.js');
+        const bus = createFakeBus();
+        const fakeAI = { toolRegistry: { register() {}, listTools: () => [] } };
+        const pilot = new CoPilot(fakeAI, bus);
+        assert.equal(bus.listenerCount('*'), 1);
+        assert.equal(bus.listenerCount('system:error'), 1);
+        assert.equal(bus.listenerCount('editor:error'), 1);
+        assert.ok(pilot.idleInterval, 'idle monitor should be running');
+
+        pilot.destroy();
+        pilot.destroy(); // idempotent
+        assert.equal(pilot.destroyed, true);
+        assert.equal(pilot.idleInterval, null);
+        assert.equal(pilot.chaosInterval, null);
+        assert.equal(bus.listenerCount('*'), 0);
+        assert.equal(bus.listenerCount('system:error'), 0);
+        assert.equal(bus.listenerCount('editor:error'), 0);
+
+        const before = pilot.lastActionTime;
+        bus.emit('asset:sprite:created', { id: 'x' });
+        pilot.handleEvent({ type: 'asset:sprite:created', timestamp: Date.now(), data: { id: 'y' } });
+        pilot.suggest('should not emit');
+        assert.equal(pilot.lastActionTime, before);
+        assert.equal(pilot.actionHistory.length, 0);
+    } finally {
+        globalThis.window = prevWindow;
+        globalThis.localStorage = prevStorage;
+        globalThis.document = prevDocument;
+    }
+});
+
+test('RedglitchAI.destroy tears down listeners/registry and suggest() is gated while disabled; contextWindow clamps', async () => {
+    const prevWindow = globalThis.window;
+    const prevStorage = globalThis.localStorage;
+    const prevDocument = globalThis.document;
+    const prevFetch = globalThis.fetch;
+    const storage = memoryStorage({
+        kai_ai_enabled: 'easy',
+        kai_settings: JSON.stringify({ provider: 'openai', contextWindow: 128000 }),
+    });
+    globalThis.localStorage = storage;
+    const stubWindow = {
+        location: { pathname: '/tools.html', origin: 'http://localhost:3000' },
+        localStorage: storage,
+        addEventListener() {},
+    };
+    stubWindow.parent = stubWindow;
+    stubWindow.top = stubWindow;
+    globalThis.window = stubWindow;
+    globalThis.document = { createElement: () => ({}), head: { appendChild: () => {} } };
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+
+    let ai = null;
+    try {
+        const { RedglitchAI } = await import('./redglitch-ai.js');
+        ai = new RedglitchAI();
+        assert.equal(ai.config.limits.contextWindow, 4096, '128000 setting must clamp to the 4096 local budget');
+        assert.ok(ai._editorStateListeners.length >= 3);
+
+        ai.destroy();
+        ai.destroy(); // idempotent
+        assert.equal(ai.destroyed, true);
+        assert.equal(ai.enabled, false);
+        assert.equal(ai._editorStateListeners.length, 0);
+        assert.equal(ai.coPilot.destroyed, true);
+        assert.equal(ai.coPilot.idleInterval, null);
+        assert.equal(ai.toolRegistry.tools.size, 0);
+
+        // suggest() must not initialize or emit while disabled.
+        ai.enabled = false;
+        const suggestion = await ai.suggest('a', 'b', 'file.js');
+        assert.equal(suggestion, null);
+    } finally {
+        try { ai?.destroy?.(); } catch (_) {}
+        // Drain pending registry/backend-sync timers while the stub window
+        // is still installed; restoring `undefined` first makes those
+        // callbacks throw after the test has ended.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        globalThis.window = prevWindow;
+        globalThis.localStorage = prevStorage;
+        globalThis.document = prevDocument;
+        globalThis.fetch = prevFetch;
+    }
+});
+
 test('IRABAssistantSimple waitForCore resolves parent RedglitchAIInstance during polling', async () => {
     const prevWindow = globalThis.window;
     const code = fs.readFileSync(path.join(__dirname, 'redglitch-ai-assistant.js'), 'utf8');
@@ -213,6 +329,85 @@ test('IRABAssistantSimple waitForCore resolves parent RedglitchAIInstance during
     } finally {
         globalThis.window = prevWindow;
     }
+});
+
+test('RAGPanel.destroy stops polling, removes window/DOM listeners, and shuts down its engine', async () => {
+    const panelCode = fs.readFileSync(path.join(__dirname, 'ui/ai-rag-panel.js'), 'utf8');
+
+    const removedWindow = [];
+    const posted = [];
+    let engineShutdowns = 0;
+
+    const fakeEl = () => ({
+        style: {},
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        dataset: {},
+        value: '',
+        textContent: '',
+        scrollTop: 0,
+        scrollHeight: 0,
+        focus() {},
+        addEventListener() {},
+        removeEventListener() {},
+        appendChild() {},
+        getBoundingClientRect: () => ({ top: 0, left: 0, bottom: 0, right: 0 }),
+    });
+    const els = {};
+    const doc = {
+        readyState: 'complete',
+        getElementById: (id) => (els[id] ||= fakeEl()),
+        querySelectorAll: () => [],
+        createElement: () => fakeEl(),
+        addEventListener() {},
+    };
+    const parentWin = {
+        location: { origin: 'http://localhost:3000' },
+        postMessage: (msg, origin) => posted.push({ msg, origin }),
+    };
+    const panelWin = {
+        location: { origin: 'http://localhost:3000' },
+        parent: parentWin,
+        RAGPanel: null,
+        addEventListener() {},
+        removeEventListener(type, handler) { removedWindow.push({ type, handler }); },
+    };
+    panelWin.parent = parentWin;
+    panelWin.window = panelWin;
+
+    const ctx = vm.createContext({
+        window: panelWin,
+        document: doc,
+        console: { log() {}, warn() {}, error() {} },
+        setInterval,
+        clearInterval,
+        setTimeout,
+        clearTimeout,
+    });
+    // Stub the module imports the panel would normally pull in.
+    const instrumented = panelCode
+        .replace(/import[\s\S]*?from\s+'\.\.\/rag-engine\.js';/, 'class RAGEngine { async initialize() { this.isLoaded = true; } shutdown() { globalThis.__ragShutdowns = (globalThis.__ragShutdowns || 0) + 1; } }')
+        .replace(/import[\s\S]*?from\s+'\.\.\/config\.js';/, 'const AI_CONFIG = { limits: { maxRAGChunks: 3 } };')
+        .replace(/import[\s\S]*?from\s+'\.\.\/shim\.js';/, 'const EventBus = { emit() {}, on() {}, off() {} };')
+        .replace(/import[\s\S]*?from\s+'\.\.\/ai-mode\.mjs';/, "const getAIMode = () => 'easy'; const isAIEnabled = () => true;")
+        .replace(/export\s+class\s+RAGPanel/, 'class RAGPanel')
+        .replace(/\/\/ Auto-instantiate[\s\S]*$/, 'globalThis.RAGPanel = RAGPanel;');
+    vm.runInContext(instrumented, ctx);
+
+    const panel = new ctx.RAGPanel();
+    panel.ragEngine = { shutdown() { engineShutdowns++; } };
+    panel._startHitZoneBroadcast();
+    assert.ok(panel._hitZoneIntervalId, 'hit-zone polling should be running');
+
+    panel.destroy();
+    panel.destroy(); // idempotent
+    assert.equal(panel.destroyed, true);
+    assert.equal(panel._hitZoneIntervalId, null);
+    assert.equal(engineShutdowns, 1);
+    assert.ok(removedWindow.some(r => r.type === 'mousemove'));
+    assert.ok(removedWindow.some(r => r.type === 'mousedown'));
+
+    panel._postToParent({ type: 'rag:mousemove', clientX: 1, clientY: 2 });
+    assert.equal(posted.length, 0, 'destroyed panel must not post to parent');
 });
 
 test('assistant-panel.js uses AISettings.settings.provider, parent clearHistory, openFile, code.insert, code.open/navigateTo, and unified RedglitchAIInstance', async () => {

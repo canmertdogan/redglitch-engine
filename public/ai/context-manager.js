@@ -5,6 +5,7 @@
 
 import { AI_CONFIG } from './config.js';
 import { TokenizerUtils } from './tokenizer-utils.js';
+import { sanitizeUntrustedText } from './tool-call-parser.mjs';
 
 export class ContextManager {
     constructor() {
@@ -23,7 +24,7 @@ export class ContextManager {
     }
 
     static sanitizeForPrompt(value) {
-        return String(value)
+        return sanitizeUntrustedText(value, 8000)
             .replace(/[<>"`]/g, '')
             .replace(/[\r\n\t]+/g, ' ')
             .replace(/\|im_start\|/gi, '')
