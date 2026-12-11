@@ -3,6 +3,7 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { hasLoopbackHost, isAllowedLoopbackOrigin } = require('../middleware/logging');
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const BUILDS_DIR = path.join(ROOT_DIR, 'builds');
@@ -13,12 +14,8 @@ const VALID_TARGETS = new Set(['electron', 'web', 'ios', 'android', 'windows', '
 // GET /api/build/stream?target=win&project=... — SSE live log stream
 router.get('/stream', async (req, res) => {
     // FINDING-01: SSE is a state-changing GET — enforce loopback Host + Origin like stateMutationGuard.
-    const rawHost = req.headers.host || '';
-    const host = rawHost.startsWith('[') ? rawHost.split(']')[0] + ']' : rawHost.split(':')[0];
-    if (host && !['localhost','127.0.0.1','[::1]'].includes(host)) return res.status(403).end('Forbidden');
-    const origin = req.headers.origin || req.headers.referer || '';
-    if (origin && origin !== 'null') {
-        try { const u = new URL(origin); if (!['localhost','127.0.0.1','[::1]'].includes(u.hostname)) return res.status(403).end('Forbidden'); } catch { return res.status(403).end('Forbidden'); }
+    if (!hasLoopbackHost(req.headers) || !isAllowedLoopbackOrigin(req.headers)) {
+        return res.status(403).end('Forbidden');
     }
     const target = req.query.target || 'electron';
     const projectName = req.query.project || 'Default Project';
@@ -87,8 +84,9 @@ router.get('/stream', async (req, res) => {
             child.on('error', (err) => {
                 clearTimeout(killTimer);
                 buildPromise = null;
+                console.error('[Build] Failed to spawn build-game.js:', err);
                 if (!res.writableEnded) {
-                    send('error', { text: err.message });
+                    send('error', { text: 'Failed to start build process' });
                     send('done', { success: false });
                     res.end();
                 }

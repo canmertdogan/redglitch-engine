@@ -78,7 +78,7 @@ router.get('/history/:metric', (req, res) => {
       stats: monitor.getStats(metric)
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -131,7 +131,7 @@ router.get('/snapshot', (req, res) => {
 
     res.json(snapshot);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -177,7 +177,7 @@ router.post('/analyze-frame', (req, res) => {
 
     res.json(analysis);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -218,7 +218,7 @@ router.get('/warnings', (req, res) => {
 
     res.json(warnings);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -275,7 +275,7 @@ router.get('/engine-stats/:engineName', (req, res) => {
 
     res.json(engineStats);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -291,7 +291,7 @@ router.post('/profile/start', (req, res) => {
       startTime: new Date().toISOString()
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -313,7 +313,7 @@ router.post('/profile/stop/:profileId', (req, res) => {
 
     res.json(profile);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -348,7 +348,7 @@ router.get('/memory-leak-check', (req, res) => {
 
     res.json(leakAnalysis);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -400,7 +400,7 @@ router.post('/benchmark/:testName', (req, res) => {
       benchmark: result
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -432,7 +432,7 @@ router.post('/report-error', (req, res) => {
 
     res.json(errorReport);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[monitor-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 

@@ -37,6 +37,18 @@ const DEFAULT_AUDIO_MAP = {
     }
 };
 
+function parseStoredJSON(data, label) {
+    try { return JSON.parse(data); } catch (e) {
+        const err = new Error(`Invalid JSON in ${label}`);
+        err.code = 'INVALID_JSON';
+        throw err;
+    }
+}
+
+async function preserveCorruptCopy(filePath) {
+    try { await fs.copyFile(filePath, filePath + '.corrupt-' + Date.now()); } catch (_) {}
+}
+
 // Default Music Context Structure
 const DEFAULT_MUSIC_CONFIG = {
     global: {
@@ -54,10 +66,15 @@ router.get('/map', async (req, res) => {
         const mapPath = path.join(activeProject, 'data', 'audio_map.json');
         try {
             const data = await fs.readFile(mapPath, 'utf8');
-            res.json(JSON.parse(data));
+            try { res.json(parseStoredJSON(data, 'audio map')); }
+            catch (e) { await preserveCorruptCopy(mapPath); res.status(500).json({ error: 'Audio map file is corrupted', code: 'INVALID_JSON' }); }
         } catch (err) {
-            console.log('[AudioRouter] audio_map.json not found, returning defaults');
-            res.json(DEFAULT_AUDIO_MAP);
+            if (err.code === 'ENOENT') {
+                console.log('[AudioRouter] audio_map.json not found, returning defaults');
+                res.json(DEFAULT_AUDIO_MAP);
+            } else {
+                throw err;
+            }
         }
     } catch (error) {
         res.status(500).json({ error: 'Failed to load audio map' });
@@ -89,15 +106,22 @@ router.get('/music-config', async (req, res) => {
         const configPath = path.join(activeProject, 'data', 'music.json');
         try {
             const data = await fs.readFile(configPath, 'utf8');
-            res.json(JSON.parse(data));
+            try { res.json(parseStoredJSON(data, 'music config')); }
+            catch (e) { await preserveCorruptCopy(configPath); res.status(500).json({ error: 'Music config file is corrupted', code: 'INVALID_JSON' }); }
         } catch (err) {
+            if (err.code !== 'ENOENT') {
+                res.status(500).json({ error: 'Failed to load music config' });
+                return;
+            }
             // Try legacy location
             try {
                 const legacyPath = path.join(activeProject, 'dunyalar', 'definitions', 'music.json');
                 const data = await fs.readFile(legacyPath, 'utf8');
-                res.json(JSON.parse(data));
+                try { res.json(parseStoredJSON(data, 'legacy music config')); }
+                catch (e) { await preserveCorruptCopy(legacyPath); res.status(500).json({ error: 'Music config file is corrupted', code: 'INVALID_JSON' }); }
             } catch(e) {
-                res.json(DEFAULT_MUSIC_CONFIG);
+                if (e.code === 'ENOENT') res.json(DEFAULT_MUSIC_CONFIG);
+                else res.status(500).json({ error: 'Failed to load music config' });
             }
         }
     } catch (error) {

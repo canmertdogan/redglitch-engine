@@ -69,7 +69,7 @@ router.get('/performance', (req, res) => {
     
     res.json(perfData);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -131,7 +131,7 @@ router.get('/diagnostics', (req, res) => {
     
     res.json(diagnostics);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -175,7 +175,7 @@ router.get('/entities', (req, res) => {
     
     res.json(entities);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -229,7 +229,7 @@ router.get('/physics', (req, res) => {
     
     res.json(physicsData);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -285,7 +285,7 @@ router.get('/assets', (req, res) => {
     
     res.json(assetData);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -358,7 +358,7 @@ router.get('/memory', (req, res) => {
     
     res.json(memData);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -406,7 +406,7 @@ router.get('/profile', (req, res) => {
     
     res.json(profileData);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -463,7 +463,7 @@ router.post('/validate', (req, res) => {
     
     res.json(validationResults);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -490,7 +490,7 @@ router.get('/health-status', (req, res) => {
     
     res.json(healthStatus);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[debug-3d]', err); res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 

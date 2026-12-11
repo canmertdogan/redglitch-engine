@@ -118,7 +118,7 @@ router.get('/ast/:name', async (req, res) => {
         const ast = await readBrainFile(`${req.params.name}.ast.json`);
         res.json(safeParseJSON(ast, 'brain AST'));
     } catch (err) {
-        if (err.code === 'INVALID_JSON') return res.status(500).json({ error: err.message });
+        if (err.code === 'INVALID_JSON') { console.error('[Brains:AST] Invalid JSON:', err); return res.status(500).json({ error: 'Brain AST file is corrupted', code: 'INVALID_JSON' }); }
         res.status(404).json({ error: 'AST not found' });
     }
 });

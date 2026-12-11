@@ -30,42 +30,66 @@ function requestLogger(req, res, next) {
     next();
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+function hostnameFromHostHeader(rawHost) {
+    const value = String(rawHost || '').trim();
+    if (!value) return '';
+    if (value.startsWith('[')) {
+        const end = value.indexOf(']');
+        return end === -1 ? value.toLowerCase() : value.slice(0, end + 1).toLowerCase();
+    }
+    return value.split(':')[0].toLowerCase();
+}
+
+function isLoopbackHostname(hostname) {
+    return LOOPBACK_HOSTS.has(String(hostname || '').toLowerCase());
+}
+
+/**
+ * Shared browser-origin policy for HTTP mutations, the state-changing
+ * build SSE GET, and WebSocket handshakes.
+ *
+ * - Missing Origin/Referer is trusted only for non-browser local tooling
+ *   (Electron debug, curl, in-process tests). Browsers always send an
+ *   Origin on cross-origin mutations and WebSocket handshakes.
+ * - The opaque serialized Origin `null` (file://, sandboxed iframes,
+ *   data: documents) is never trusted.
+ * - Present origins/referrers must be http(s) loopback on any port.
+ */
+function isAllowedLoopbackOrigin(headers = {}) {
+    const origin = headers.origin || headers.referer || '';
+    if (!origin) return true;
+    if (origin === 'null') return false;
+    try {
+        const url = new URL(origin);
+        return (url.protocol === 'http:' || url.protocol === 'https:') && isLoopbackHostname(url.hostname);
+    } catch {
+        return false;
+    }
+}
+
+function hasLoopbackHost(headers = {}) {
+    const host = hostnameFromHostHeader(headers.host || '');
+    return !host || isLoopbackHostname(host);
+}
+
 function stateMutationGuard(req, res, next) {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
         return next();
     }
 
     // Defence-in-depth against DNS rebinding: Host header must be loopback.
-    const rawHost = req.headers.host || '';
-    const host = rawHost.startsWith('[') ? rawHost.split(']')[0] + ']' : rawHost.split(':')[0];
-    if (host && !['localhost', '127.0.0.1', '[::1]'].includes(host)) {
+    // A missing Host is only possible for non-browser local tooling; any
+    // supplied non-loopback Host (including DNS-rebinding names) is rejected.
+    if (!hasLoopbackHost(req.headers)) {
         return res.status(403).json({
             error: 'Forbidden',
             details: 'State mutation is only allowed to a loopback host.'
         });
     }
 
-    const origin = req.headers.origin || req.headers.referer || '';
-    // Allow loopback origins on any port (the server binds loopback; UI may
-    // be served from a different PORT). Everything else is rejected.
-    let hasAllowedOrigin = false;
-    if (!origin) {
-        hasAllowedOrigin = true; // no-origin contexts (Electron debug)
-    } else if (origin === 'null') {
-        // file:// or sandboxed iframe — do NOT trust for mutations (FINDING-05)
-        hasAllowedOrigin = false;
-    } else {
-        try {
-            const url = new URL(origin);
-            hasAllowedOrigin =
-                (url.protocol === 'http:' || url.protocol === 'https:') &&
-                ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-        } catch {
-            hasAllowedOrigin = false;
-        }
-    }
-
-    if (!hasAllowedOrigin) {
+    if (!isAllowedLoopbackOrigin(req.headers)) {
         return res.status(403).json({
             error: 'Forbidden',
             details: 'State mutation is not allowed from this origin.'
@@ -75,4 +99,18 @@ function stateMutationGuard(req, res, next) {
     next();
 }
 
-module.exports = { securityHeaders, requestLogger, stateMutationGuard };
+function sendInternalError(res, context, err) {
+    const correlationId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    console.error(`[${context}] Error ${correlationId}:`, err && err.stack ? err.stack : err);
+    return res.status(500).json({ error: 'Internal Server Error', correlationId });
+}
+
+module.exports = {
+    securityHeaders,
+    requestLogger,
+    stateMutationGuard,
+    isAllowedLoopbackOrigin,
+    hasLoopbackHost,
+    hostnameFromHostHeader,
+    sendInternalError,
+};

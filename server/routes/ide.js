@@ -140,7 +140,7 @@ router.post('/write', async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error(`[IDE:Write] Error: ${err.message}`);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Failed to write file' });
     }
 });
 
@@ -179,7 +179,7 @@ router.post('/delete', async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error(`[IDE:Delete] Error: ${err.message}`);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Failed to delete file' });
     }
 });
 
@@ -454,7 +454,7 @@ router.post('/terminal', async (req, res) => {
                 }));
                 return res.json({ stdout: list, stderr: '' });
             } catch (e) {
-                return res.json({ stdout: [], stderr: e.message });
+                console.error('[IDE:Terminal] ls failed:', e); return res.json({ stdout: [], stderr: 'Failed to list directory' });
             }
         }
 

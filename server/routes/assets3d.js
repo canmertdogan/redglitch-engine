@@ -247,7 +247,6 @@ router.post('/:project', async (req, res) => {
             await fs.unlink(glbPath).catch(() => {});
             return res.status(500).json({
                 error: 'Blender conversion failed',
-                details: err.message,
                 hint: 'Ensure Blender is installed and in PATH, or set BLENDER_PATH env var',
             });
         }
@@ -295,7 +294,7 @@ router.post('/:project', async (req, res) => {
             });
         } catch (err) {
             console.error('[assets3d] obj upload error:', err.message);
-            return res.status(500).json({ error: 'OBJ upload failed', details: err.message });
+            return res.status(500).json({ error: 'OBJ upload failed' });
         }
     }
 

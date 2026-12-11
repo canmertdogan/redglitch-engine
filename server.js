@@ -133,7 +133,7 @@ app.use(['/api/history', '/api/ai'], (req, res) => {
         proxyRes.on('error', (err) => {
             if (!res.headersSent) {
                 if (isAIMetricsRequest(req)) return sendOfflineMetrics(res);
-                res.status(502).json({ error: "IRAB Backend Proxy Error", details: err.message });
+                console.error('[IRAB Proxy] Backend response error:', err); res.status(502).json({ error: 'IRAB Backend Proxy Error' });
             } else {
                 res.end();
             }
@@ -144,7 +144,7 @@ app.use(['/api/history', '/api/ai'], (req, res) => {
     connector.on('error', (err) => {
         if (!res.headersSent) {
             if (isAIMetricsRequest(req)) return sendOfflineMetrics(res);
-            res.status(502).json({ error: "IRAB Backend Offline", details: err.message });
+            console.error('[IRAB Proxy] Backend unavailable:', err); res.status(502).json({ error: 'IRAB Backend Offline' });
         } else {
             res.end();
         }

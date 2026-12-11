@@ -19,14 +19,14 @@ function setupWebSocket(server, options = {}) {
         projectsRoot = path.join(rootDir, 'projects')
     } = options;
 
+    const { hasLoopbackHost, isAllowedLoopbackOrigin } = require('../middleware/logging');
     const wss = new WebSocket.Server({ server, verifyClient: (info) => {
-        const origin = info.origin || info.req.headers.origin || info.req.headers.referer || '';
-        const host = (info.req.headers.host || '').split(':')[0];
-        if (host && !['localhost','127.0.0.1','[::1]'].includes(host)) return false;
-        if (origin && origin !== 'null') {
-            try { const u = new URL(origin); if (!['localhost','127.0.0.1','[::1]'].includes(u.hostname)) return false; } catch { return false; }
-        }
-        return true;
+        // Reject DNS-rebinding hosts and opaque/null browser origins.
+        // Missing Origin remains available to non-browser local tooling.
+        if (!hasLoopbackHost(info.req.headers)) return false;
+        const headers = { ...info.req.headers };
+        if (info.origin && !headers.origin) headers.origin = info.origin;
+        return isAllowedLoopbackOrigin(headers);
     }});
     const connectedClients = new Set();
     let fileWatcher = null;

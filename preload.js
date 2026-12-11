@@ -16,6 +16,10 @@ function isHttpUrl(url) {
     }
 }
 
+// Explicit environment flag checked first by SlotManager._isElectron()
+// (the legacy window.process.type check stays as fallback).
+contextBridge.exposeInMainWorld('REDGLITCH_ELECTRON', true);
+
 contextBridge.exposeInMainWorld('electronAPI', {
     minimize: () => ipcRenderer.send('window-minimize'),
     maximize: () => ipcRenderer.send('window-maximize'),

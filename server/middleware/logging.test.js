@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { stateMutationGuard, securityHeaders } = require('./logging');
+const { stateMutationGuard, securityHeaders, isAllowedLoopbackOrigin, hasLoopbackHost, hostnameFromHostHeader, sendInternalError } = require('./logging');
 
 function runGuard(origin) {
   const req = { method: 'POST', headers: origin === undefined ? {} : { origin } };
@@ -41,6 +41,47 @@ test('rejects foreign origins with 403', () => {
     assert.equal(nextCalled, false, `expected rejection: ${origin}`);
     assert.equal(status, 403);
   }
+});
+
+test('isAllowedLoopbackOrigin rejects opaque null and foreign origins, allows missing/loopback', () => {
+  assert.equal(isAllowedLoopbackOrigin({}), true);
+  assert.equal(isAllowedLoopbackOrigin({ origin: 'http://localhost:3000' }), true);
+  assert.equal(isAllowedLoopbackOrigin({ origin: 'https://[::1]:8443' }), true);
+  assert.equal(isAllowedLoopbackOrigin({ origin: 'null' }), false);
+  assert.equal(isAllowedLoopbackOrigin({ origin: 'http://evil.example.com' }), false);
+  assert.equal(isAllowedLoopbackOrigin({ referer: 'http://127.0.0.1:5173/editor.html' }), true);
+  assert.equal(isAllowedLoopbackOrigin({ referer: 'https://evil.example.com/x' }), false);
+});
+
+test('hasLoopbackHost accepts missing/loopback hosts and rejects rebinding names', () => {
+  assert.equal(hasLoopbackHost({}), true);
+  assert.equal(hasLoopbackHost({ host: 'localhost:3000' }), true);
+  assert.equal(hasLoopbackHost({ host: '127.0.0.1:3000' }), true);
+  assert.equal(hasLoopbackHost({ host: '[::1]:3000' }), true);
+  assert.equal(hasLoopbackHost({ host: 'evil.example.com:3000' }), false);
+  assert.equal(hasLoopbackHost({ host: 'localhost.evil.com:3000' }), false);
+  assert.equal(hostnameFromHostHeader('[::1]:3000'), '[::1]');
+  assert.equal(hostnameFromHostHeader('LOCALHOST:3000'), 'localhost');
+});
+
+test('sendInternalError hides exception text and returns a correlationId', () => {
+  let status = 0;
+  let body = null;
+  const res = {
+    status(code) { status = code; return this; },
+    json(payload) { body = payload; return this; },
+  };
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    sendInternalError(res, 'unit-test', new Error('secret /Users/alice/project/server.js ENOENT stack'));
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(status, 500);
+  assert.equal(body.error, 'Internal Server Error');
+  assert.match(body.correlationId, /^[a-z0-9]+-[a-z0-9]+$/);
+  assert.doesNotMatch(JSON.stringify(body), /secret|ENOENT|server\.js/);
 });
 
 test('securityHeaders allows blob/HTTPS/local connect-src and blob worker-src in CSP', () => {
