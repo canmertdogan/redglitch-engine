@@ -1,15 +1,24 @@
 const config = require('../config');
 
+// Pages migrated off inline script/handlers (CSP pilot). Their script-src
+// drops 'unsafe-inline'; every other page keeps the permissive default
+// until it is extracted the same way. Keep this list + the page <meta> in
+// sync — scripts/__tests__/csp-pilot.test.js guards both.
+const STRICT_SCRIPT_CSP_PAGES = new Set(['/campaign_runtime.html']);
+const STRICT_SCRIPT_CSP =
+    "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
+
 function securityHeaders(req, res, next) {
     res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader(
-        'Content-Security-Policy',
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:"
-    );
+    const pathOnly = String((req && req.path) || '').split('?')[0];
+    const csp = STRICT_SCRIPT_CSP_PAGES.has(pathOnly)
+        ? STRICT_SCRIPT_CSP
+        : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
+    res.setHeader('Content-Security-Policy', csp);
     next();
 }
 

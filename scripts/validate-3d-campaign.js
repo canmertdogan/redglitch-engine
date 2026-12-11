@@ -130,7 +130,9 @@ test('3D runtime resolves cannon-es via module imports', () =>
     fileContains('public/engines/shared/Physics3DWorld.js', "from '../../lib/cannon-es/cannon-es.module.js'")
 );
 test('campaign_runtime publishes CampaignController globally', () =>
-    fileContains('public/campaign_runtime.html', 'window.campaignController = campaignController'));
+    // CSP pilot: the runtime bootstrap was extracted to campaign_runtime.js;
+    // the global publication contract is unchanged (see csp-pilot.test.js).
+    fileContains('public/campaign_runtime.js', 'window.campaignController = campaignController'));
 test('Campaign editor exposes Unified3D modes', () =>
     fileContains('public/campaign_editor.js', "{ val: 'unified-3d', label: 'Unified 3D' }") &&
     fileContains('public/campaign_editor.js', "createInput('3D Mode', 'mode'"));

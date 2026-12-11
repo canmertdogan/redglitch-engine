@@ -100,3 +100,23 @@ test('securityHeaders allows blob/HTTPS/local connect-src and blob worker-src in
   assert.match(csp, /connect-src[^;]*http:\/\/localhost:\*/);
   assert.match(csp, /worker-src[^;]*'self'[^;]*blob:/);
 });
+
+test('securityHeaders serves strict script CSP only for migrated pages', () => {
+  const cspFor = (path) => {
+    const headers = {};
+    securityHeaders({ path }, {
+      setHeader(name, value) { headers[name] = value; },
+    }, () => {});
+    return headers['Content-Security-Policy'] || '';
+  };
+  // Migrated pilot page: no 'unsafe-inline' anywhere in script-src (meta
+  // and header must agree; scripts/__tests__/csp-pilot.test.js guards it).
+  const strict = cspFor('/campaign_runtime.html');
+  assert.doesNotMatch(strict, /script-src[^;]*'unsafe-inline'/);
+  assert.match(strict, /script-src[^;]*'self'/);
+  assert.match(strict, /script-src[^;]*blob:/);
+  // Everything else keeps the permissive default until extracted.
+  assert.match(cspFor('/tools.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.match(cspFor('/campaign_editor.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.match(cspFor('/'), /script-src[^;]*'unsafe-inline'/);
+});

@@ -90,6 +90,7 @@ function getAllowedRootFiles(engineType) {
         'slot_selection.html', 'slot_selection.js',
         'campaign_browser.html', 'campaign_browser.js',
         'campaign_launcher.html', 'campaign_runtime.html',
+        'campaign_runtime.js', 'campaign_runtime.css',
         'index.html', 'pixel_scrollbars.css', 'transitions.css', 'theme.js',
     ];
     if (engineType === 'iso-pixel') manifest.push('iso_play.html');
