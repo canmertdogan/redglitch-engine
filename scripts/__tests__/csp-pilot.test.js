@@ -64,6 +64,7 @@ test('build-game export manifest ships the extracted runtime assets', () => {
 // resolving to a window global defined in one of its loaded scripts.
 const MIGRATED_PAGES = [
     { page: 'campaign_editor.html', scripts: ['campaign_editor.js'] },
+    { page: 'tools.html', scripts: ['tools-head.js', 'tools-automax.js', 'tools-kai.js', 'tools-kai-killswitch.js', 'js/Studio.js'] },
 ];
 
 function definedGlobals(file) {
@@ -96,8 +97,11 @@ for (const { page, scripts } of MIGRATED_PAGES) {
         }
         const calls = [...html.matchAll(/data-action="call:([^"|]+)(?:\|[^"]*)?"/g)].map(m => m[1]);
         assert.ok(calls.length >= 40, `${page}: expected >=40 delegated calls, got ${calls.length}`);
+        const SPECIALS = new Set(['hideToast', 'electronMinimize', 'electronMaximize', 'electronDevTools',
+            'kaiToggleMode', 'kaiSetModel', 'toggleRightDevops', 'openToolById', 'openLauncher',
+            'openCredits', 'openSettingsTool', 'openDocsTool']);
         for (const fn of [...new Set(calls)]) {
-            if (fn === 'hideToast') continue; // handled inline in the delegator
+            if (SPECIALS.has(fn)) continue; // handled by the page delegator's special table
             if (fn === 'window.close') continue; // native window method
             const key = fn.startsWith('window.') ? fn.slice('window.'.length) : fn;
             assert.ok(globals.has(key) || globals.has(fn), `${page}: no global definition for ${fn}`);
@@ -115,5 +119,5 @@ test('securityHeaders: strict script CSP covers every migrated page', () => {
     for (const { page } of MIGRATED_PAGES) {
         assert.doesNotMatch(cspFor('/' + page), /script-src[^;]*'unsafe-inline'/, `${page} header allows inline`);
     }
-    assert.match(cspFor('/tools.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
+    assert.match(cspFor('/iso_editor.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
 });

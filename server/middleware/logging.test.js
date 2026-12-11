@@ -117,7 +117,8 @@ test('securityHeaders serves strict script CSP only for migrated pages', () => {
   assert.match(strict, /script-src[^;]*blob:/);
   // Wave-2 migrated pages are strict too.
   assert.doesNotMatch(cspFor('/campaign_editor.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.doesNotMatch(cspFor('/tools.html'), /script-src[^;]*'unsafe-inline'/);
   // Everything else keeps the permissive default until extracted.
-  assert.match(cspFor('/tools.html'), /script-src[^;]*'unsafe-inline'/);
+  assert.match(cspFor('/iso_editor.html'), /script-src[^;]*'unsafe-inline'/);
   assert.match(cspFor('/'), /script-src[^;]*'unsafe-inline'/);
 });
