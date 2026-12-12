@@ -103,9 +103,19 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   wheels and may need a source build; Cortex degrades to a clear error
   without it (`brain.py` lazy import), and `test_basic.py` now patches the
   concrete `RAGSystem` instead of the `LazyRAG` proxy (pytest 9 teardown).
-- Desktop/mobile packaging requires manual artifact verification. Tracked
-  WASM binaries: 10 files under `public/lib/` (no `dist/` files tracked) —
-  vendored, not LFS candidates; release artifacts stay gitignored.
+- Desktop packaging: file-set verified (electron-builder's own `FileMatcher`
+  + a real macOS `--dir` build inspected via `@electron/asar`; 17,915 entries,
+  560MB `app.asar`). Extracted CSP assets, `server/`, `electron-main.js`,
+  `preload.js`, and `backend/*.py` are in; `backend/venv`, `backend/models`,
+  `llm/checkpoints*` (~465MB training checkpoints that previously shipped),
+  `*.bak`, `.DS_Store`, and `__pycache__` are out (new `build.files`
+  exclusions in `package.json`). The full DMG/NSIS/AppImage installer flow and
+  Capacitor Android/iOS builds still need manual artifact QA (the default
+  Electron download path also failed once in this sandbox with a Go
+  `http2` stream reset — the `--dir` QA used the locally installed Electron
+  dist instead). Tracked WASM binaries: 10 files under `public/lib/` (no
+  `dist/` files tracked) — vendored, not LFS candidates; release artifacts
+  stay gitignored.
 - Server residuals closed 2026-12-11 (problems.md §2): FINDING-03 static
   half (`followSymlinks:false` + `dotfiles:'ignore'` on both
   `express.static` mounts; overlay half was already realpath-checked),
