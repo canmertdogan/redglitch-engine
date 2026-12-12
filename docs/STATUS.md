@@ -132,7 +132,19 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   length 256KB log cap (was O(n²) `join` per chunk), FINDING-12 search
   wall-clock deadline (`X-Search-Truncated: timeout`), FINDING-25 exported
   game server binds `127.0.0.1`. FINDING-08 was already closed
-  (`text/plain` on ide/read + shaders).
+  (`text/plain` on ide/read + shaders). Reconciled 2026-12-12: FINDING-24
+  is closed (`show-item-in-folder` realpath-confines against the real
+  projects dir, file or nearest existing parent); Cortex spawn stays
+  shell-free and only falls back to system `python3` when the venv
+  interpreter is missing/dangling, with a loud warning. FINDING-25 residual
+  closed: `build-game.js` export copies no longer follow symlinks
+  (`lstatSync` + explicit skip-with-warning in `copyRecursiveSync`,
+  `copyFiltered`, palette copy, and the voxel `findFiles` scan) — verified
+  with a planted symlinked dir (outside secret not leaked into
+  `dist/game`). Side effect: the in-tree symlink
+  `public/lib/cannon-es/cannon-es.module.js -> cannon-es.js` is now
+  skipped from game exports instead of silently followed; the vendored
+  tree should hold real files (tracked hygiene nit, not a runtime break).
 - Wave‑1 + Wave‑2 work is committed/pushed on
   `fix/campaign-hardening-2026-12` (PR #1): campaign/levels, security, AI,
   editor/DAW, CI/backend/lockstep, CSP pilot + full rollout (43/43 pages),

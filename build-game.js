@@ -54,13 +54,21 @@ if (!VALID_ENGINE_TYPES.has(ENGINE_TYPE)) {
 }
 
 // --- HELPERS ---
+// FINDING-25 residual: never follow symlinks out of the project/public trees
+// during export. lstatSync does not resolve links, so a symlinked dir/file
+// inside a project can no longer drag arbitrary host paths into the game
+// bundle; symlinks are skipped (with a warning) instead of copied through.
 function copyRecursiveSync(src, dest) {
     if (!fs.existsSync(src)) return;
-    const stats = fs.statSync(src);
+    const stats = fs.lstatSync(src);
+    if (stats.isSymbolicLink()) {
+        console.warn(`[BUILDER] Skipping symlink (export must not follow links): ${src}`);
+        return;
+    }
     if (stats.isDirectory()) {
         if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
         fs.readdirSync(src).forEach(child => copyRecursiveSync(path.join(src, child), path.join(dest, child)));
-    } else {
+    } else if (stats.isFile()) {
         fs.copyFileSync(src, dest);
     }
 }
@@ -74,6 +82,9 @@ function findFiles(dir, ext) {
     const results = [];
     if (!fs.existsSync(dir)) return results;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        // Dirent.isSymbolicLink() is true for links (they are neither plain
+        // files nor dirs here), so symlinked trees are never descended into.
+        if (entry.isSymbolicLink()) continue;
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) results.push(...findFiles(full, ext));
         else if (entry.name.endsWith(ext)) results.push(full);
@@ -126,7 +137,11 @@ try {
         if (!fs.existsSync(src)) return;
         fs.readdirSync(src).forEach(item => {
             const srcPath = path.join(src, item), destPath = path.join(dest, item);
-            const stat = fs.statSync(srcPath);
+            const stat = fs.lstatSync(srcPath);
+            if (stat.isSymbolicLink()) {
+                console.warn(`[BUILDER] Skipping symlink (export must not follow links): ${srcPath}`);
+                return;
+            }
             if (isRoot) {
                 if (stat.isDirectory() && allowedRootDirs.includes(item)) copyRecursiveSync(srcPath, destPath);
                 else if (stat.isFile() && allowedRootFiles.includes(item)) fs.copyFileSync(srcPath, destPath);
@@ -153,7 +168,12 @@ try {
     
     // Palette files
     fs.readdirSync(PROJECT_DIR).filter(f => f.endsWith('.pal.json')).forEach(f => {
-        fs.copyFileSync(path.join(PROJECT_DIR, f), path.join(GAME_PUBLIC, f));
+        const palSrc = path.join(PROJECT_DIR, f);
+        if (fs.lstatSync(palSrc).isSymbolicLink()) {
+            console.warn(`[BUILDER] Skipping symlinked palette file: ${palSrc}`);
+            return;
+        }
+        fs.copyFileSync(palSrc, path.join(GAME_PUBLIC, f));
     });
 
     // 3c. Voxel Bake
