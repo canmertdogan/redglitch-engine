@@ -19,18 +19,13 @@ import path from 'node:path';
 // Headless CI containers lack a user namespace for the Chromium sandbox;
 // opt out only when explicitly requested (SMOKE_NO_SANDBOX=1).
 if (process.env.SMOKE_NO_SANDBOX === '1') app.commandLine.appendSwitch('no-sandbox');
-// This runner only ever runs headless (hidden windows). On xvfb/CI runners
-// the GPU process crashes the renderer during load (ERR_FAILED +
-// render-process-gone on every page); disable GPU compositing here.
 // --disable-dev-shm-usage avoids /dev/shm exhaustion crashes in containers.
-app.commandLine.appendSwitch('disable-gpu');
+// NOTE: do NOT pass --disable-gpu here. On xvfb CI it was tried to avoid
+// GPU-process renderer crashes, but Chromium's software GL path can hang
+// WebGL pages (shader_lab.html / WebGL editors) before did-finish-load.
+// The load below is raced against PER_TOOL_TIMEOUT_MS so any remaining
+// hang is one bounded per-page FAIL, not a whole-job stall.
 app.commandLine.appendSwitch('disable-dev-shm-usage');
-
-// NOTE: do NOT pass --disable-gpu here. With GPU disabled, Chromium's
-// software GL path hangs this page (shader_lab.html / WebGL editors) before
-// did-finish-load fires. If your CI machine has no GPU, install a headless
-// X server (xvfb) or set ELECTRON_ENABLE_LOGGING=1 and accept WebGL pages
-// may report FAIL.
 
 const BASE = process.env.SMOKE_BASE;
 const TOOLS_PATH = process.env.SMOKE_TOOLS;
@@ -208,8 +203,15 @@ async function auditTool(tool, index, total) {
   try {
     let finished;
     try {
-      await wc.loadURL(result.url);
-      finished = await loadDone;
+      // Race loadURL itself against the same deadline as loadDone: awaiting
+      // loadURL first lets a hung renderer/WebGL page block until the
+      // orchestrator's 45s SIGKILL instead of the 20s per-tool budget.
+      const loadOutcome = await Promise.race([
+        wc.loadURL(result.url).then(() => 'loaded', (err) => err),
+        loadDone.then((ok) => (ok ? 'loaded' : 'timeout')),
+      ]);
+      if (loadOutcome instanceof Error) throw loadOutcome;
+      finished = loadOutcome === 'loaded' ? await loadDone : false;
     } catch (err) {
       // ERR_ABORTED on the main frame means the page redirected itself
       // (meta refresh / location.replace) — follow it instead of failing.
