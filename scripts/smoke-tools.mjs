@@ -311,11 +311,13 @@ async function main() {
       child.stdout.on('data', (d) => { electronLog += d; });
       child.stderr.on('data', (d) => { electronLog += d; });
       let childTimedOut = false;
+      let childSignal = null;
+      let spawnError = null;
       const PAGE_KILL_MS = Number(process.env.SMOKE_PAGE_KILL_MS) || 45000;
       const code = await new Promise((resolve) => {
         const timer = setTimeout(() => { childTimedOut = true; child.kill('SIGKILL'); resolve(124); }, PAGE_KILL_MS);
-        child.on('exit', (c) => { clearTimeout(timer); resolve(c ?? 1); });
-        child.on('error', () => { clearTimeout(timer); resolve(127); });
+        child.on('exit', (c, signal) => { childSignal = signal; clearTimeout(timer); resolve(c ?? 1); });
+        child.on('error', (err) => { spawnError = err; clearTimeout(timer); resolve(127); });
       });
 
       if (fs.existsSync(resTmp)) {
@@ -326,8 +328,16 @@ async function main() {
           return syntheticCrash(tool, `unreadable result file: ${err?.message || err}`);
         }
       }
-      const why = childTimedOut ? 'hard timeout (45s)' : `process exited without writing results (code ${code})`;
-      if (flag.verbose && electronLog.trim()) console.log(electronLog.trim());
+      const why = childTimedOut
+        ? 'hard timeout (45s)'
+        : `process exited without writing results (code ${code}${childSignal ? `, signal ${childSignal}` : ''}${spawnError ? `, spawn error ${spawnError.message || spawnError}` : ''})`;
+      // In CI the child log is the only evidence for an environment-level
+      // launch failure (missing shared library, GPU/db process crash).
+      // Surface the first such failure inline instead of burying it in
+      // audit.json's rawLog, which CI does not upload as an artifact.
+      if ((flag.verbose || flag.ci) && electronLog.trim()) {
+        console.log(`\n[smoke] Electron child log (${tool.id}):\n${electronLog.trim().slice(-4000)}\n`);
+      }
       return syntheticCrash(tool, why, electronLog);
     };
 
