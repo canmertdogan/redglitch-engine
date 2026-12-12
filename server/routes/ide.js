@@ -334,7 +334,11 @@ router.get('/tree', async (req, res) => {
             });
         }
 
-        const payload = state.truncated ? { tree, truncated: true } : tree;
+        // Always return the documented envelope {tree, truncated}. The bare
+        // array when untruncated made the contract shape depend on entry
+        // counts (clean CI checkouts truncated where a dev tree did not);
+        // every consumer already accepts both shapes.
+        const payload = { tree, truncated: state.truncated };
         _treeCache.set(cacheKey, { ts: Date.now(), payload });
         res.json(payload);
     } catch (err) {
