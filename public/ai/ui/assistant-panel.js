@@ -964,29 +964,34 @@ class KaiChatUIController {
             const role = this.roles[step.role] || { name: step.role || 'ARCHITECT', icon: '⚡' };
             const statusClass = step.status || 'pending';
             const statusLabel = step.status ? step.status.toUpperCase() : 'PENDING';
+            const stepKey = step.id || idx + 1;
 
             card.innerHTML = `
                 <div class="step-card-header">
                     <div class="step-card-left">
                         <span class="step-num">#${String(idx + 1).padStart(2, '0')}</span>
-                        <span class="step-role-badge">${role.icon} ${role.name.toUpperCase()}</span>
+                        <span class="step-role-badge">${this.escapeHTML(role.icon)} ${this.escapeHTML(String(role.name || '').toUpperCase())}</span>
                         <span class="step-title">${this.escapeHTML(step.title || 'Step ' + (idx + 1))}</span>
                     </div>
-                    <span class="step-status-tag ${statusClass}">${statusLabel}</span>
+                    <span class="step-status-tag ${statusClass === 'running' || statusClass === 'completed' || statusClass === 'failed' || statusClass === 'pending' ? statusClass : 'pending'}">${this.escapeHTML(statusLabel)}</span>
                 </div>
                 <div class="step-card-desc">${this.escapeHTML(step.description || '')}</div>
                 <div class="step-card-footer">
                     <span class="step-tool-badge">tool: ${this.escapeHTML(step.tool || 'none')}</span>
-                    <button type="button" class="step-output-toggle" onclick="AIChatUI.toggleStepOutput(${step.id || idx + 1})">LOGS</button>
+                    <button type="button" class="step-output-toggle">LOGS</button>
                 </div>
-                <div id="step-output-${step.id || idx + 1}" class="step-output-console" style="display: none;">${step.output ? this.escapeHTML(JSON.stringify(step.output, null, 2)) : '// Awaiting execution...'}</div>
+                <div class="step-output-console" style="display: none;">${step.output ? this.escapeHTML(JSON.stringify(step.output, null, 2)) : '// Awaiting execution...'}</div>
             `;
+            card.querySelector('.step-output-toggle')?.addEventListener('click', () => this.toggleStepOutput(stepKey, card));
             container.appendChild(card);
         });
     }
 
-    toggleStepOutput(stepId) {
-        const out = document.getElementById(`step-output-${stepId}`);
+    toggleStepOutput(stepId, cardEl) {
+        // Prefer the owning card's console node; step ids are returned by the
+        // planner and must never be interpolated into a selector/id lookup.
+        const out = cardEl?.querySelector('.step-output-console')
+            || document.getElementById(`step-output-${stepId}`);
         if (out) {
             out.style.display = out.style.display === 'none' ? 'block' : 'none';
         }
@@ -1085,7 +1090,7 @@ class KaiChatUIController {
                     badge.textContent += ` (${step.durationMs}ms)`;
                 }
             }
-            const consoleEl = document.getElementById(`step-output-${step.id || index + 1}`);
+            const consoleEl = card.querySelector('.step-output-console');
             if (consoleEl && step.output) {
                 consoleEl.textContent = JSON.stringify(step.output, null, 2);
             }

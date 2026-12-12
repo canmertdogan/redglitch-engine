@@ -75,10 +75,17 @@ function createSlotCard(slot) {
 /**
  * Create HTML for empty slot
  */
+function slotActionButton(fnName, slotId, cls, title, innerHtml) {
+    const safeId = Number.isInteger(Number(slotId)) ? Number(slotId) : 0;
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
+    return `<button type="button" class="btn ${cls}" data-csp-event="onclick" data-action="call:${fnName}|args" data-args="[${safeId}]"${titleAttr}>${innerHtml}</button>`;
+}
+
 function createEmptySlotHTML(summary) {
+    const slotId = Number(summary.slotId);
     return `
         <div class="slot-header">
-            <div class="slot-number">SLOT ${summary.slotId}</div>
+            <div class="slot-number">SLOT ${escapeHtml(slotId)}</div>
             <div class="slot-status">EMPTY</div>
         </div>
         <div class="slot-body">
@@ -87,12 +94,8 @@ function createEmptySlotHTML(summary) {
                 <div class="empty-text">Start a New Campaign</div>
             </div>
             <div class="slot-actions">
-                <button class="btn btn-primary" onclick="startNewCampaign(${summary.slotId})">
-                    <i class="fas fa-play"></i> NEW GAME
-                </button>
-                <button class="btn btn-success" onclick="showImportModal(${summary.slotId})" title="Import Save">
-                    <i class="fas fa-file-import"></i> IMPORT
-                </button>
+                ${slotActionButton('startNewCampaign', slotId, 'btn-primary', '', '<i class="fas fa-play"></i> NEW GAME')}
+                ${slotActionButton('showImportModal', slotId, 'btn-success', 'Import Save', '<i class="fas fa-file-import"></i> IMPORT')}
             </div>
         </div>
     `;
@@ -102,12 +105,13 @@ function createEmptySlotHTML(summary) {
  * Create HTML for occupied slot
  */
 function createOccupiedSlotHTML(summary) {
+    const slotId = Number(summary.slotId);
     const progressPercent = summary.progress || 0;
     const progressBar = createProgressBarHTML(progressPercent);
     
     return `
         <div class="slot-header">
-            <div class="slot-number">SLOT ${summary.slotId}</div>
+            <div class="slot-number">SLOT ${escapeHtml(slotId)}</div>
             <div class="slot-status ${summary.isComplete ? '' : 'in-progress'}">${summary.isComplete ? 'COMPLETE' : 'IN PROGRESS'}</div>
         </div>
         <div class="slot-body">
@@ -120,36 +124,26 @@ function createOccupiedSlotHTML(summary) {
                 </div>
                 <div class="info-row">
                     <i class="fas fa-clock"></i>
-                    <span>${summary.playTime}</span>
+                    <span>${escapeHtml(summary.playTime)}</span>
                 </div>
                 <div class="info-row">
                     <i class="fas fa-history"></i>
-                    <span>${summary.relativeTime}</span>
+                    <span>${escapeHtml(summary.relativeTime)}</span>
                 </div>
                 <div class="info-row">
                     <i class="fas fa-save"></i>
-                    <span>${summary.saves} saves</span>
+                    <span>${escapeHtml(summary.saves)} saves</span>
                 </div>
             </div>
 
             ${progressBar}
 
             <div class="slot-actions">
-                <button class="btn btn-primary" onclick="resumeCampaign(${summary.slotId})">
-                    <i class="fas fa-play"></i> ${summary.isComplete ? 'REPLAY' : 'RESUME'}
-                </button>
-                <button class="btn btn-info" onclick="showSlotInfo(${summary.slotId})">
-                    <i class="fas fa-info-circle"></i>
-                </button>
-                <button class="btn btn-warning" onclick="showCopyModal(${summary.slotId})" title="Copy">
-                    <i class="fas fa-copy"></i>
-                </button>
-                <button class="btn btn-success" onclick="showExportModal(${summary.slotId})" title="Export">
-                    <i class="fas fa-file-export"></i>
-                </button>
-                <button class="btn btn-danger" onclick="showDeleteConfirmation(${summary.slotId})">
-                    <i class="fas fa-trash"></i>
-                </button>
+                ${slotActionButton('resumeCampaign', slotId, 'btn-primary', '', `<i class="fas fa-play"></i> ${summary.isComplete ? 'REPLAY' : 'RESUME'}`)}
+                ${slotActionButton('showSlotInfo', slotId, 'btn-info', '', '<i class="fas fa-info-circle"></i>')}
+                ${slotActionButton('showCopyModal', slotId, 'btn-warning', 'Copy', '<i class="fas fa-copy"></i>')}
+                ${slotActionButton('showExportModal', slotId, 'btn-success', 'Export', '<i class="fas fa-file-export"></i>')}
+                ${slotActionButton('showDeleteConfirmation', slotId, 'btn-danger', '', '<i class="fas fa-trash"></i>')}
             </div>
         </div>
     `;
@@ -231,25 +225,25 @@ async function showSlotInfo(slotId) {
                 <div class="info-value">${escapeHtml(summary.playerName)}</div>
                 
                 <div class="info-label"><i class="fas fa-chart-line"></i> PROGRESS:</div>
-                <div class="info-value">${summary.progress}% (${slot.campaign.completedNodes.length}/${slot.campaign.totalNodes} nodes)</div>
-                
+                <div class="info-value">${escapeHtml(summary.progress)}% (${escapeHtml(slot.campaign.completedNodes.length)}/${escapeHtml(slot.campaign.totalNodes)} nodes)</div>
+
                 <div class="info-label"><i class="fas fa-clock"></i> PLAY TIME:</div>
-                <div class="info-value">${summary.playTime}</div>
-                
+                <div class="info-value">${escapeHtml(summary.playTime)}</div>
+
                 <div class="info-label"><i class="fas fa-calendar-plus"></i> CREATED:</div>
-                <div class="info-value">${new Date(slot.metadata.created).toLocaleString()}</div>
-                
+                <div class="info-value">${escapeHtml(new Date(slot.metadata.created).toLocaleString())}</div>
+
                 <div class="info-label"><i class="fas fa-history"></i> LAST PLAYED:</div>
-                <div class="info-value">${summary.relativeTime} (${new Date(slot.metadata.lastPlayed).toLocaleString()})</div>
-                
+                <div class="info-value">${escapeHtml(summary.relativeTime)} (${escapeHtml(new Date(slot.metadata.lastPlayed).toLocaleString())})</div>
+
                 <div class="info-label"><i class="fas fa-save"></i> SAVES:</div>
-                <div class="info-value">${summary.saves}</div>
+                <div class="info-value">${escapeHtml(summary.saves)}</div>
                 
                 <div class="info-label"><i class="fas fa-check-circle"></i> STATUS:</div>
                 <div class="info-value">${summary.isComplete ? '✅ Complete' : '⏳ In Progress'}</div>
                 
                 <div class="info-label"><i class="fas fa-flag"></i> CURRENT NODE:</div>
-                <div class="info-value">${slot.campaign.currentNode || 'Start'}</div>
+                <div class="info-value">${escapeHtml(slot.campaign.currentNode || 'Start')}</div>
             </div>
             ${slot.player.achievements.length > 0 ? `
                 <div style="margin-top: 20px; padding-top: 15px; border-top: 2px solid var(--border);">

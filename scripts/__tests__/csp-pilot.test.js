@@ -221,3 +221,21 @@ test('editor3d importmap hash matches its exact bytes (meta + header)', () => {
     assert.doesNotMatch((headers['Content-Security-Policy'] || '').match(/script-src[^;]*/)?.[0] || '', /'unsafe-inline'/,
         'editor3d script-src must stay strict (hash only, no unsafe-inline)');
 });
+
+test('generated dynamic controls do not interpolate values into inline handlers', () => {
+    const files = [
+        'behavior_editor.js',
+        'daw.js',
+        'slot_selection.js',
+        'ai/ui/assistant-panel.js',
+        'fps_editor/EntitySpawner.js',
+        'platformer3d_editor/BlockTools.js',
+    ];
+    for (const file of files) {
+        const code = fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
+        assert.doesNotMatch(code, /\bon[a-z]+\s*=\s*["'][^"']*?\$\{/i,
+            `${file}: inline handler interpolates a value`);
+        assert.doesNotMatch(code, /\bon[a-z]+\s*=\s*["'][^"']*?\b(?:varName|clip|groupName|key|name|k|n|step\.id|summary\.slotId)\b/i,
+            `${file}: inline handler embeds a data value`);
+    }
+});
