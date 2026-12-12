@@ -94,6 +94,21 @@ class KaiChatUIController {
         this._listeners = [];      // EventBus listeners
         this._windowListeners = []; // window event listeners (keydown)
         this._documentListeners = []; // document event listeners
+        this._destroyed = false;
+    }
+
+    _parentOrigin() {
+        try {
+            const origin = window.parent && window.parent !== window ? window.parent.location?.origin : '';
+            return origin && origin !== 'null' ? origin : window.location.origin;
+        } catch (_) {
+            return window.location.origin || '*';
+        }
+    }
+
+    _postToParent(message) {
+        if (this._destroyed || !window.parent || window.parent === window) return;
+        window.parent.postMessage(message, this._parentOrigin());
     }
     
     showLoadingProgress() {
@@ -405,6 +420,8 @@ class KaiChatUIController {
      * Call when the panel is being torn down or AI is being disabled.
      */
     destroy() {
+        if (this._destroyed) return;
+        this._destroyed = true;
         // Clear intervals / observers / RAFs
         if (this._hitZoneInterval) {
             clearInterval(this._hitZoneInterval);
@@ -447,7 +464,7 @@ class KaiChatUIController {
         const eventBus = window.RedglitchEventBus || (window.parent && window.parent.RedglitchEventBus);
         if (eventBus) {
             for (const { event, handler } of this._listeners) {
-                eventBus.off(event, handler);
+                try { eventBus.off(event, handler); } catch (_) { /* shim without off */ }
             }
         }
         this._listeners = [];
@@ -559,7 +576,7 @@ class KaiChatUIController {
                 const sig = JSON.stringify(zones);
                 if (sig === this._lastHitZoneSig) return;
                 this._lastHitZoneSig = sig;
-                window.parent.postMessage({ type: 'kai:hitzones', zones }, '*');
+                this._postToParent({ type: 'kai:hitzones', zones });
             } catch (e) {
                 console.warn('[AssistantPanel] Hit-zone broadcast error:', e);
             }
@@ -602,11 +619,11 @@ class KaiChatUIController {
             this._mouseMoveRaf = this._scheduleFrame(() => {
                 this._mouseMoveRaf = null;
                 if (!pendingMove) return;
-                window.parent.postMessage({
+                this._postToParent({
                     type: 'kai:mousemove',
                     clientX: pendingMove.clientX,
                     clientY: pendingMove.clientY
-                }, '*');
+                });
                 pendingMove = null;
             });
         };
@@ -614,13 +631,11 @@ class KaiChatUIController {
         window.addEventListener('mousemove', onMouseMove);
 
         const onMouseDown = (e) => {
-            if (window.parent && window.parent !== window) {
-                window.parent.postMessage({ 
-                    type: 'kai:mousemove', // Trigger hit check on click too
-                    clientX: e.clientX, 
-                    clientY: e.clientY 
-                }, '*');
-            }
+            this._postToParent({
+                type: 'kai:mousemove', // Trigger hit check on click too
+                clientX: e.clientX,
+                clientY: e.clientY
+            });
         };
         this._windowListeners.push({ event: 'mousedown', handler: onMouseDown });
         window.addEventListener('mousedown', onMouseDown);
@@ -949,29 +964,34 @@ class KaiChatUIController {
             const role = this.roles[step.role] || { name: step.role || 'ARCHITECT', icon: '⚡' };
             const statusClass = step.status || 'pending';
             const statusLabel = step.status ? step.status.toUpperCase() : 'PENDING';
+            const stepKey = step.id || idx + 1;
 
             card.innerHTML = `
                 <div class="step-card-header">
                     <div class="step-card-left">
                         <span class="step-num">#${String(idx + 1).padStart(2, '0')}</span>
-                        <span class="step-role-badge">${role.icon} ${role.name.toUpperCase()}</span>
+                        <span class="step-role-badge">${this.escapeHTML(role.icon)} ${this.escapeHTML(String(role.name || '').toUpperCase())}</span>
                         <span class="step-title">${this.escapeHTML(step.title || 'Step ' + (idx + 1))}</span>
                     </div>
-                    <span class="step-status-tag ${statusClass}">${statusLabel}</span>
+                    <span class="step-status-tag ${statusClass === 'running' || statusClass === 'completed' || statusClass === 'failed' || statusClass === 'pending' ? statusClass : 'pending'}">${this.escapeHTML(statusLabel)}</span>
                 </div>
                 <div class="step-card-desc">${this.escapeHTML(step.description || '')}</div>
                 <div class="step-card-footer">
                     <span class="step-tool-badge">tool: ${this.escapeHTML(step.tool || 'none')}</span>
-                    <button type="button" class="step-output-toggle" onclick="AIChatUI.toggleStepOutput(${step.id || idx + 1})">LOGS</button>
+                    <button type="button" class="step-output-toggle">LOGS</button>
                 </div>
-                <div id="step-output-${step.id || idx + 1}" class="step-output-console" style="display: none;">${step.output ? this.escapeHTML(JSON.stringify(step.output, null, 2)) : '// Awaiting execution...'}</div>
+                <div class="step-output-console" style="display: none;">${step.output ? this.escapeHTML(JSON.stringify(step.output, null, 2)) : '// Awaiting execution...'}</div>
             `;
+            card.querySelector('.step-output-toggle')?.addEventListener('click', () => this.toggleStepOutput(stepKey, card));
             container.appendChild(card);
         });
     }
 
-    toggleStepOutput(stepId) {
-        const out = document.getElementById(`step-output-${stepId}`);
+    toggleStepOutput(stepId, cardEl) {
+        // Prefer the owning card's console node; step ids are returned by the
+        // planner and must never be interpolated into a selector/id lookup.
+        const out = cardEl?.querySelector('.step-output-console')
+            || document.getElementById(`step-output-${stepId}`);
         if (out) {
             out.style.display = out.style.display === 'none' ? 'block' : 'none';
         }
@@ -1070,7 +1090,7 @@ class KaiChatUIController {
                     badge.textContent += ` (${step.durationMs}ms)`;
                 }
             }
-            const consoleEl = document.getElementById(`step-output-${step.id || index + 1}`);
+            const consoleEl = card.querySelector('.step-output-console');
             if (consoleEl && step.output) {
                 consoleEl.textContent = JSON.stringify(step.output, null, 2);
             }
@@ -1888,7 +1908,9 @@ class KaiSettingsController {
             temp: 0.7,
             topP: 0.9,
             maxTokens: 1024,
-            contextWindow: 128000,
+            // Matches public/ai/config.js local 3B budget (4096). The former
+            // 128000 default disabled context budgeting in the local path.
+            contextWindow: 4096,
             quantization: 'q4f16',
             ragEnabled: false,
             historyLimit: 6,

@@ -169,23 +169,53 @@ window.CampaignSystem = class CampaignSystem {
                 break;
 
             case 'branch':
-                const condition = node.condition; 
-                // Check flags
-                const val = this.game.flags ? this.game.flags[condition] : false;
+            case 'if-statement': {
+                const condition = node.condition || node.flag;
+                // Check flags (game.flags mirrors controller variables for
+                // booleans; plain-name lookup matches CampaignController).
+                let val = false;
+                if (condition && this.game.flags && Object.prototype.hasOwnProperty.call(this.game.flags, condition)) {
+                    val = this.game.flags[condition];
+                } else if (condition && this.controller && this.controller.variables
+                    && Object.prototype.hasOwnProperty.call(this.controller.variables, condition)) {
+                    val = this.controller.variables[condition];
+                } else if (typeof condition === 'string' && /[\s<>=!&|+\-*/()']/.test(condition)
+                    && typeof ConditionEvaluator !== 'undefined' && ConditionEvaluator.evaluate) {
+                    try {
+                        val = ConditionEvaluator.evaluate(condition, {
+                            variables: (this.controller && this.controller.variables) || {},
+                            flags: this.game.flags || {},
+                            hasItem: (id, n) => !!(this.controller && this.controller.hasItem && this.controller.hasItem(id, n)),
+                        });
+                    } catch (e) { val = false; }
+                }
                 console.log(`Branch Check [${condition}]:`, val);
                 
                 if (val) {
                     if (node.nextTrue) this.processNode(node.nextTrue);
-                    else console.warn("Branch TRUE path missing");
+                    else { console.warn("Branch TRUE path missing"); this.continueFlow(node); }
                 } else {
                     if (node.nextFalse) this.processNode(node.nextFalse);
-                    else console.warn("Branch FALSE path missing");
+                    else { console.warn("Branch FALSE path missing"); this.continueFlow(node); }
                 }
                 break;
+            }
 
             case 'reward':
+                if (node.gold) {
+                    this.game.gold = (this.game.gold || 0) + Number(node.gold);
+                    this.game.log?.(`Gold: +${node.gold}`, 'success');
+                }
                 if (node.itemId) {
-                    const item = this.game.itemDefs.find(i => i.id === node.itemId);
+                    const qty = Math.max(1, Math.floor(Number(node.quantity) || 1));
+                    if (this.useController && this.controller && this.controller.inventorySystem) {
+                        // Delegated path: multi-engine host owns inventory.
+                        this.controller.inventorySystem.addItem({ id: node.itemId }, qty);
+                        if (this.game.log) this.game.log(`Reward: ${node.itemId} x${qty}`, 'success');
+                        this.continueFlow(node);
+                        break;
+                    }
+                    const item = (this.game.itemDefs || []).find(i => i.id === node.itemId);
                     if (item) {
                         this.game.inventory.push({...item});
                         if (this.game.updateInventoryHUD) this.game.updateInventoryHUD();
@@ -210,10 +240,58 @@ window.CampaignSystem = class CampaignSystem {
                 this.continueFlow(node);
                 break;
 
+            case 'quest':
+                // Parity with CampaignController._handleQuestNode.
+                try {
+                    const questSystem = this.game.questSystem;
+                    if (questSystem && node.questId) {
+                        if (node.questAction === 'complete') questSystem.complete(node.questId);
+                        else if (node.questAction === 'fail' && questSystem.active && questSystem.active[node.questId]) {
+                            delete questSystem.active[node.questId];
+                            if (Array.isArray(questSystem.failed)) questSystem.failed.push(node.questId);
+                        } else {
+                            questSystem.accept(node.questId);
+                        }
+                    } else {
+                        console.warn('[CampaignSystem] QuestSystem not available on the active engine, skipping quest node');
+                    }
+                } catch (err) {
+                    console.error('[CampaignSystem] Quest node failed:', err);
+                }
+                this.continueFlow(node);
+                break;
+
+            case 'battle':
+                // Parity with CampaignController._handleBattleNode: spawn via
+                // the host game's spawn API when present; level-authored
+                // battles (no spawn API) are treated as satisfied.
+                try {
+                    const enemies = Array.isArray(node.enemies) ? node.enemies : [];
+                    const spawn = this.game.spawnEnemy || this.game.spawnEnemies || this.game.spawnEntity;
+                    if (spawn && enemies.length) {
+                        for (const enemyId of enemies) spawn.call(this.game, enemyId);
+                    } else if (enemies.length) {
+                        console.warn(`[CampaignSystem] Battle node ${node.id}: game has no spawn API; ${enemies.length} enemies not spawned (level must pre-place them)`);
+                    }
+                } catch (err) {
+                    console.error('[CampaignSystem] Battle node failed:', err);
+                }
+                this.continueFlow(node);
+                break;
+
             case 'variable':
                 if (!this.game.flags) this.game.flags = {};
-                this.game.flags[node.flag] = (node.value === 'true' || node.value === true);
-                console.log(`Set Flag [${node.flag}] = ${this.game.flags[node.flag]}`);
+                {
+                    const key = node.flag || node.variable;
+                    let value;
+                    if (typeof CampaignFormat !== 'undefined' && CampaignFormat && CampaignFormat.coerceVariableValue) {
+                        value = CampaignFormat.coerceVariableValue(node.value);
+                    } else {
+                        value = (node.value === 'true' || node.value === true);
+                    }
+                    this.game.flags[key] = value;
+                    console.log(`Set Flag [${key}] = ${value}`);
+                }
                 this.continueFlow(node);
                 break;
 
@@ -253,18 +331,19 @@ window.CampaignSystem = class CampaignSystem {
                 }
                 break;
 
-            case 'random':
-                const chance = node.chance || 50;
+            case 'random': {
+                const chance = (node.chance === undefined || node.chance === null) ? 50 : Number(node.chance);
                 const roll = Math.random() * 100;
                 this.game.log(`Random Roll: ${roll.toFixed(1)} vs ${chance}`);
                 if (roll <= chance) {
                     if (node.nextTrue) this.processNode(node.nextTrue);
-                    else console.warn("Random TRUE path missing");
+                    else { console.warn("Random TRUE path missing"); this.continueFlow(node); }
                 } else {
                     if (node.nextFalse) this.processNode(node.nextFalse);
-                    else console.warn("Random FALSE path missing");
+                    else { console.warn("Random FALSE path missing"); this.continueFlow(node); }
                 }
                 break;
+            }
 
             case 'wait':
                 const duration = (node.duration || 1) * 1000;

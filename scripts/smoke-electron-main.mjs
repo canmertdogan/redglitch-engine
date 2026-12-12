@@ -17,14 +17,46 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Headless CI containers lack a user namespace for the Chromium sandbox;
-// opt out only when explicitly requested (SMOKE_NO_SANDBOX=1).
-if (process.env.SMOKE_NO_SANDBOX === '1') app.commandLine.appendSwitch('no-sandbox');
-
-// NOTE: do NOT pass --disable-gpu here. With GPU disabled, Chromium's
-// software GL path hangs this page (shader_lab.html / WebGL editors) before
-// did-finish-load fires. If your CI machine has no GPU, install a headless
-// X server (xvfb) or set ELECTRON_ENABLE_LOGGING=1 and accept WebGL pages
-// may report FAIL.
+// opt out only when explicitly requested (SMOKE_NO_SANDBOX=1). The 2026-12-12
+// xvfb CI runs showed the sandboxed renderer dying on every page after the
+// first (ERR_FAILED + render-process-gone, plus platform_shared_memory
+// failures creating /tmp/.org.chromium.* files) while the same pages pass
+// on macOS — so --no-sandbox alone was not enough: windows below also drop
+// their sandbox when this is set.
+const NO_SANDBOX = process.env.SMOKE_NO_SANDBOX === '1';
+if (NO_SANDBOX) {
+  app.commandLine.appendSwitch('no-sandbox');
+  app.commandLine.appendSwitch('disable-setuid-sandbox');
+}
+// --disable-dev-shm-usage avoids /dev/shm exhaustion crashes in containers.
+// NOTE: --disable-gpu was tried on xvfb CI to avoid GPU-process renderer
+// crashes; it changed nothing (same crash/hang pattern with GPU on or off —
+// see STATUS.md) and its software-GL path can hang WebGL pages before
+// did-finish-load. It must not be baked in here; if a future environment
+// needs GPU flags, pass them via SMOKE_ELECTRON_ARGS (space-separated,
+// e.g. "--single-process --no-zygote --disable-gpu") instead of editing code.
+app.commandLine.appendSwitch('disable-dev-shm-usage');
+for (const arg of (process.env.SMOKE_ELECTRON_ARGS || '').split(/\s+/).filter(Boolean)) {
+  const bare = arg.replace(/^--+/, '');
+  const eq = bare.indexOf('=');
+  if (eq > 0) app.commandLine.appendSwitch(bare.slice(0, eq), bare.slice(eq + 1));
+  else app.commandLine.appendSwitch(bare);
+}
+// Every awaited Electron call below is raced against PER_TOOL_TIMEOUT_MS so
+// a wedged renderer is one bounded per-page FAIL, not a 45s SIGKILL burn.
+async function withTimeout(promise, ms, label) {
+  const p = Promise.resolve(promise);
+  p.catch(() => { /* race loser rejection must not become unhandled */ });
+  let timer = null;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  try {
+    return await Promise.race([p, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const BASE = process.env.SMOKE_BASE;
 const TOOLS_PATH = process.env.SMOKE_TOOLS;
@@ -92,7 +124,9 @@ async function auditTool(tool, index, total) {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: true,
+      // Sandboxed renderers die under xvfb CI (see header note); the smoke
+      // runner already opts out process-wide via SMOKE_NO_SANDBOX=1.
+      sandbox: !NO_SANDBOX,
       partition: sessionPartition, // per-window session: no listener clashes across tools
     },
   });
@@ -160,7 +194,7 @@ async function auditTool(tool, index, total) {
       };
     })()`;
     try {
-      const stats = await wc.executeJavaScript(probe, true);
+      const stats = await withTimeout(wc.executeJavaScript(probe, true), PER_TOOL_TIMEOUT_MS, 'probe');
       result.bodyTextLen = stats?.textLen ?? 0;
       result.bodyChildren = stats?.children ?? 0;
       result.hasRoot = !!stats?.hasRoot;
@@ -172,7 +206,7 @@ async function auditTool(tool, index, total) {
 
     if (SHOTS_DIR) {
       try {
-        const image = await wc.capturePage();
+        const image = await withTimeout(wc.capturePage(), PER_TOOL_TIMEOUT_MS, 'capturePage');
         const file = path.join(SHOTS_DIR, `${tool.id}.png`);
         fs.writeFileSync(file, image.toPNG());
         result.screenshot = path.relative(process.cwd(), file);
@@ -202,8 +236,15 @@ async function auditTool(tool, index, total) {
   try {
     let finished;
     try {
-      await wc.loadURL(result.url);
-      finished = await loadDone;
+      // Race loadURL itself against the same deadline as loadDone: awaiting
+      // loadURL first lets a hung renderer/WebGL page block until the
+      // orchestrator's 45s SIGKILL instead of the 20s per-tool budget.
+      const loadOutcome = await Promise.race([
+        wc.loadURL(result.url).then(() => 'loaded', (err) => err),
+        loadDone.then((ok) => (ok ? 'loaded' : 'timeout')),
+      ]);
+      if (loadOutcome instanceof Error) throw loadOutcome;
+      finished = loadOutcome === 'loaded' ? await loadDone : false;
     } catch (err) {
       // ERR_ABORTED on the main frame means the page redirected itself
       // (meta refresh / location.replace) — follow it instead of failing.
@@ -226,7 +267,7 @@ async function auditTool(tool, index, total) {
     consoleErrors.push({ level: 'error', message: `loadURL error: ${err?.message || err}`, sourceId: 'electron', lineNumber: null });
   } finally {
     if (loadTimer) clearTimeout(loadTimer);
-    try { await toolSession.clearCache(); } catch { /* best effort */ }
+    try { await withTimeout(toolSession.clearCache(), 5000, 'clearCache'); } catch { /* best effort */ }
     result.consoleErrors = consoleErrors;
     result.consoleWarnings = consoleWarnings;
     result.failedRequests = reqFailures;

@@ -1,7 +1,7 @@
 {
   "width": 33,
   "height": 21,
-  "type": "topdown",
+  "type": "rpg-topdown",
   "tilesetPath": "WORLD_PIXEL_ART",
   "layers": [
     [
@@ -1422,5 +1422,15 @@
     }
   ],
   "name": "level5",
-  "engineType": "rpg-topdown"
+  "engineType": "rpg-topdown",
+  "schemaVersion": 1,
+  "version": "1.0",
+  "id": "level5",
+  "spawnX": 288,
+  "spawnY": 528,
+  "goal": {
+    "x": 30,
+    "y": 6,
+    "data": ""
+  }
 }

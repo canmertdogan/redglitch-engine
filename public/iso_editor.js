@@ -998,9 +998,13 @@ function updateLightsList() {
         <div style="display:flex; align-items:center; gap:5px; padding:4px; background:#111; margin-bottom:2px; border-left:3px solid ${_escapeHtml(l.color)};">
             <span style="width:14px; height:14px; background:${_escapeHtml(l.color)}; border-radius:50%;"></span>
             <span style="flex:1; font-size:10px; color:#aaa;">${_escapeHtml(l.type)} (${_escapeHtml(l.x)},${_escapeHtml(l.y)})</span>
-            <button onclick="removeLight(${l.id})" style="background:none; border:none; color:#666; cursor:pointer; font-size:10px;">✕</button>
+            <button data-action="remove-light" data-id="${_escapeHtml(l.id)}" style="background:none; border:none; color:#666; cursor:pointer; font-size:10px;">✕</button>
         </div>
     `).join('');
+
+    list.querySelectorAll('[data-action="remove-light"]').forEach(btn => {
+        btn.addEventListener('click', () => removeLight(Number(btn.dataset.id)));
+    });
 }
 
 // Sync lights to FX system (after loading level)
@@ -1587,9 +1591,11 @@ function updateLayerList() {
         div.innerHTML = `
             <div style="width:10px; height:10px; background:${i === state.activeLayer ? 'var(--accent)' : '#444'};"></div>
             <span style="font-size:12px; color:#fff;">LAYER ${i}</span>
-            ${i > 0 ? `<i class="fas fa-trash" style="margin-left:auto; color:#666; cursor:pointer;" onclick="removeLayer(${i})"></i>` : ''}
+            ${i > 0 ? `<i class="fas fa-trash" style="margin-left:auto; color:#666; cursor:pointer;" data-action="remove-layer" data-index="${i}"></i>` : ''}
         `;
         div.onclick = () => selectLayer(i);
+        const trash = div.querySelector('[data-action="remove-layer"]');
+        if (trash) trash.addEventListener('click', (e) => { e.stopPropagation(); removeLayer(i); });
         list.appendChild(div);
     }
 }
@@ -2026,12 +2032,14 @@ window.refreshWorldsList = async () => {
                     <div class="asset-meta">WORLD</div>
                 </div>
                 <div class="asset-actions">
-                    <button class="action-btn" title="Delete World" onclick="deleteWorld(${_jsArg(f)}, event)">
+                    <button class="action-btn" title="Delete World" data-action="delete-world" data-file="${_escapeHtml(f)}">
                         <i class="fas fa-trash"></i>
                     </button>
                 </div>
             `;
             card.onclick = () => loadWorld(f);
+            const delBtn = card.querySelector('[data-action="delete-world"]');
+            if (delBtn) delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteWorld(f, e); });
             list.appendChild(card);
         });
     } catch(e) { 
@@ -2714,3 +2722,79 @@ window.inspectInstance = inspectInstance;
 window.renderInstanceOverrides = renderInstanceOverrides;
 window.addInstanceOverride = addInstanceOverride;
 window.applyInstanceOverrides = applyInstanceOverrides;
+
+// --- CSP Wave-2: delegated actions (formerly inline on* handlers) ---
+(function installCspDelegator() {
+    const SPECIALS = {
+        goDashboard: () => { window.location.href = 'dashboard.html'; },
+        clickBtnClear: () => document.getElementById('btn-clear')?.click(),
+        clickBtnResize: () => document.getElementById('btn-resize')?.click(),
+        clickBtnSaveAs: () => document.getElementById('btn-save-as')?.click(),
+        clickBtnSaveServer: () => document.getElementById('btn-save-server')?.click(),
+        clickShowCollision: () => document.getElementById('show-collision')?.click(),
+        clickShowGrid: () => document.getElementById('show-grid')?.click(),
+        resetZoomEditor: () => { window.changeZoom?.(-99); window.changeZoom?.(1.0); },
+        newMapConfirm: () => {
+            if (confirm('New Map? Unsaved changes will be lost.')) {
+                window.initMap?.(30, 20);
+                if (window.editorState) window.editorState.currentFilename = null;
+                window.updateFilenameDisplay?.('level1');
+            }
+        },
+        setFillRect: (v) => { if (window.editorState) window.editorState.fillRect = v; },
+        syncLightRadius: (v) => { const el = document.getElementById('light-radius-val'); if (el) el.textContent = v; },
+        syncLightIntensity: (v) => { const el = document.getElementById('light-intensity-val'); if (el) el.textContent = v; },
+        clearConsoleLog: () => { const el = document.getElementById('console-log'); if (el) el.innerHTML = ''; window.studio?.updateConsoleBadge?.(); },
+    };
+    function resolveFn(name) {
+        if (name.startsWith('window.')) return window[name.slice(7)];
+        if (name.includes('.')) return name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), window);
+        return window[name];
+    }
+    function exprVal(expr, el, event) {
+        if (expr === 'this.value') return el.value;
+        if (expr === 'this.checked') return el.checked;
+        if (expr === 'this') return el;
+        if (expr === 'event') return event;
+        if (expr.startsWith('parseInt:')) return parseInt(exprVal(expr.slice(9), el, event), 10);
+        return undefined;
+    }
+    function resolveCall(spec, el, event) {
+        const bar = spec.indexOf('|');
+        const fnName = bar >= 0 ? spec.slice(0, bar) : spec;
+        const mod = bar >= 0 ? spec.slice(bar + 1) : null;
+        let args = [];
+        if (el.dataset.args) {
+            try {
+                args = JSON.parse(el.dataset.args).map(a => (a && typeof a === 'object' && '__expr__' in a) ? exprVal(a.__expr__, el, event) : a);
+            } catch (err) { console.warn('[CSP] bad data-args', err); return; }
+        } else if (el.dataset.arg !== undefined) {
+            args = [/^-?\d+(\.\d+)?$/.test(el.dataset.arg) ? Number(el.dataset.arg) : el.dataset.arg];
+        }
+        if (mod && mod.startsWith('then:')) {
+            const first = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof first === 'function') first(...args);
+            const second = resolveFn(mod.slice(5));
+            if (typeof second === 'function') second();
+            return;
+        }
+        if (mod === 'thenClose') {
+            const fn = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof fn === 'function') fn(...args);
+            if (typeof window.closeAllDropdowns === 'function') window.closeAllDropdowns();
+            return;
+        }
+        if (mod && mod !== 'args') args = [exprVal(mod, el, event)];
+        const fn = SPECIALS[fnName] || resolveFn(fnName);
+        if (typeof fn !== 'function') { console.warn('[CSP] handler not found:', fnName); return; }
+        fn(...args);
+    }
+    ['click', 'change', 'input'].forEach((evName) => {
+        document.addEventListener(evName, (e) => {
+            const el = e.target.closest && e.target.closest('[data-action^="call:"]');
+            if (!el) return;
+            if (el.dataset.cspEvent && el.dataset.cspEvent !== 'on' + evName) return;
+            resolveCall(el.dataset.action.slice(5), el, e);
+        });
+    });
+})();

@@ -281,24 +281,31 @@ class SlotManager {
      * Load slot data from storage
      */
     static async _loadSlotData(slotId) {
-        // Detect platform
-        if (this._isElectron()) {
-            return await this._loadFromFile(slotId);
-        } else if (this._isWeb()) {
-            return this._loadFromLocalStorage(slotId);
-        } else {
-            throw new Error('Unsupported platform');
+        // Server slots when available (Electron or exported-game server),
+        // localStorage fallback otherwise (static hosting without API).
+        if (await this._useServerSlots()) {
+            const data = await this._loadFromFile(slotId);
+            if (data !== null && data !== undefined) return data;
         }
+        if (this._isWeb()) {
+            return this._loadFromLocalStorage(slotId);
+        }
+        throw new Error('Unsupported platform');
     }
 
     /**
      * Save slot data to storage
      */
     static async _saveSlotData(slotId, data) {
-        // Detect platform
-        if (this._isElectron()) {
-            await this._saveToFile(slotId, data);
-        } else if (this._isWeb()) {
+        if (await this._useServerSlots()) {
+            try {
+                await this._saveToFile(slotId, data);
+                return;
+            } catch (e) {
+                console.warn('[SlotManager] Server slot save failed, falling back to localStorage:', e);
+            }
+        }
+        if (this._isWeb()) {
             this._saveToLocalStorage(slotId, data);
         } else {
             throw new Error('Unsupported platform');
@@ -309,12 +316,13 @@ class SlotManager {
      * Delete slot data from storage
      */
     static async _deleteSlotData(slotId) {
-        // Detect platform
-        if (this._isElectron()) {
-            await this._deleteFile(slotId);
-        } else if (this._isWeb()) {
+        if (await this._useServerSlots()) {
+            await this._deleteFile(slotId).catch(() => {});
+        }
+        if (this._isWeb()) {
             this._deleteFromLocalStorage(slotId);
-        } else {
+        }
+        if (!(await this._useServerSlots()) && !this._isWeb()) {
             throw new Error('Unsupported platform');
         }
     }
@@ -407,9 +415,38 @@ class SlotManager {
     // Platform Detection
     // ============================================
 
+    /**
+     * Server-slot probing: prefer /api/slots whenever ANY redglitch server
+     * answers (studio server on :3000, or the exported-game server). This
+     * keeps slot storage consistent between Electron (file backend) and web
+     * exports — previously web exports silently used localStorage while
+     * campaign-state went to the server, splitting the save across stores.
+     * Result is cached per page load; failures fall back to localStorage.
+     */
+    static _serverSlotsPromise = null;
+    static _probeServerSlots() {
+        if (!this._serverSlotsPromise) {
+            this._serverSlotsPromise = (async () => {
+                try {
+                    const res = await fetch('/api/slots/1');
+                    return res.ok;
+                } catch (e) { return false; }
+            })();
+        }
+        return this._serverSlotsPromise;
+    }
+
+    static async _useServerSlots() {
+        if (this._isElectron()) return true;
+        return await this._probeServerSlots();
+    }
+
     static _isElectron() {
-        return typeof window !== 'undefined' && 
-               window.process && 
+        // Explicit bridge flag set by preload.js (preferred), with the
+        // legacy renderer-process check as fallback.
+        if (typeof window !== 'undefined' && window.REDGLITCH_ELECTRON === true) return true;
+        return typeof window !== 'undefined' &&
+               window.process &&
                window.process.type === 'renderer';
     }
 

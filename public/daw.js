@@ -804,26 +804,36 @@ class AudioStudio {
             this._clearWaveform();
         }
 
-        // Clip stack
+        // Clip stack. Clip/event names are project data: render them escaped
+        // and bind actions via listeners (no inline handler interpolation).
         const stack = $('ev-clip-stack');
         if (stack) {
             stack.innerHTML = (cfg.clips || []).map((clip, idx) => {
                 const meta = cfg.clipMeta?.[clip] || { weight: 1, gain: 1 };
+                const weight = Number(meta.weight);
+                const gain = Number(meta.gain);
                 return `
-                    <div class="kas-clip-row" data-clip="${clip}" data-idx="${idx}">
+                    <div class="kas-clip-row" data-clip="${_escapeHtml(clip)}" data-idx="${idx}">
                         <span class="kas-clip-row-icon">🎵</span>
                         <div style="flex:1;min-width:0;">
-                            <div class="kas-clip-row-name">${clip}</div>
-                            <div class="kas-clip-row-meta">weight: ${meta.weight?.toFixed(2)} | gain: ${meta.gain?.toFixed(2)}</div>
+                            <div class="kas-clip-row-name">${_escapeHtml(clip)}</div>
+                            <div class="kas-clip-row-meta">weight: ${Number.isFinite(weight) ? weight.toFixed(2) : '—'} | gain: ${Number.isFinite(gain) ? gain.toFixed(2) : '—'}</div>
                         </div>
                         <div class="kas-clip-row-actions">
-                            <button class="kas-btn icon" onclick="kas._auditionClip('${this.activeEventId}','${clip}')" title="Audition"><i class="fas fa-play"></i></button>
-                            <button class="kas-btn icon" onclick="kas._editClipWeight('${this.activeEventId}','${clip}')" title="Edit weight"><i class="fas fa-balance-scale"></i></button>
-                            <button class="kas-btn icon danger" onclick="kas._removeClip('${this.activeEventId}',${idx})" title="Remove"><i class="fas fa-trash"></i></button>
+                            <button type="button" class="kas-btn icon kas-clip-audition" title="Audition"><i class="fas fa-play"></i></button>
+                            <button type="button" class="kas-btn icon kas-clip-edit" title="Edit weight"><i class="fas fa-balance-scale"></i></button>
+                            <button type="button" class="kas-btn icon danger kas-clip-remove" title="Remove"><i class="fas fa-trash"></i></button>
                         </div>
                     </div>
                 `;
             }).join('');
+            (cfg.clips || []).forEach((clip, idx) => {
+                const row = stack.querySelector(`.kas-clip-row[data-idx="${idx}"]`);
+                if (!row) return;
+                row.querySelector('.kas-clip-audition')?.addEventListener('click', () => this._auditionClip(this.activeEventId, clip));
+                row.querySelector('.kas-clip-edit')?.addEventListener('click', () => this._editClipWeight(this.activeEventId, clip));
+                row.querySelector('.kas-clip-remove')?.addEventListener('click', () => this._removeClip(this.activeEventId, idx));
+            });
         }
 
         $('ev-clip-count').textContent = `${(cfg.clips || []).length} clip${(cfg.clips?.length !== 1) ? 's' : ''}`;
@@ -898,8 +908,8 @@ class AudioStudio {
         log.innerHTML = relevant.reverse().map(h => `
             <div class="kas-history-row">
                 <span class="kas-history-name">${_escapeHtml(h.name)}</span>
-                <span class="kas-history-clip">${h.clip || '—'}</span>
-                <span class="kas-history-time">${h.time}</span>
+                <span class="kas-history-clip">${_escapeHtml(h.clip || '—')}</span>
+                <span class="kas-history-time">${_escapeHtml(h.time || '')}</span>
             </div>
         `).join('');
     }
@@ -936,29 +946,34 @@ class AudioStudio {
             strip.id = `mixer-strip-${name}`;
 
             strip.innerHTML = `
-                <div class="kas-strip-name">${name.toUpperCase()}</div>
+                <div class="kas-strip-name">${_escapeHtml(name.toUpperCase())}</div>
                 <div class="kas-strip-meters">
-                    <div class="kas-meter" id="meter-${name}-L">
+                    <div class="kas-meter" data-meter-channel="L">
                         ${Array(16).fill(0).map((_, i) => `<div class="kas-meter-seg" data-seg="${i}"></div>`).join('')}
                     </div>
-                    <div class="kas-meter" id="meter-${name}-R">
+                    <div class="kas-meter" data-meter-channel="R">
                         ${Array(16).fill(0).map((_, i) => `<div class="kas-meter-seg" data-seg="${i}"></div>`).join('')}
                     </div>
                 </div>
-                <div class="kas-fader-track" id="fader-track-${name}" data-bus="${name}">
-                    <div class="kas-fader-fill" id="fader-fill-${name}" style="height:${pct}%;"></div>
-                    <div class="kas-fader-thumb" id="fader-thumb-${name}" style="bottom:${pct}%;"></div>
+                <div class="kas-fader-track" data-bus="${_escapeHtml(name)}">
+                    <div class="kas-fader-fill" style="height:${pct}%;"></div>
+                    <div class="kas-fader-thumb" style="bottom:${pct}%;"></div>
                 </div>
-                <div class="kas-strip-val" id="fader-val-${name}">${pct}%</div>
+                <div class="kas-strip-val">${pct}%</div>
                 ${!isMaster ? `
                     <div class="kas-strip-btns">
-                        <button class="kas-strip-btn mute" id="strip-mute-${name}" data-bus="${name}" onclick="kas._toggleBusMute('${name}')">M</button>
-                        <button class="kas-strip-btn solo" id="strip-solo-${name}" data-bus="${name}" onclick="kas._toggleBusSolo('${name}')">S</button>
+                        <button type="button" class="kas-strip-btn mute" data-bus-mute>M</button>
+                        <button type="button" class="kas-strip-btn solo" data-bus-solo>S</button>
                     </div>
                 ` : ''}
             `;
 
             container.appendChild(strip);
+
+            // Bind strip controls via listeners; bus names stay in closures,
+            // never interpolated into handler/evaluator contexts.
+            strip.querySelector('[data-bus-mute]')?.addEventListener('click', () => this._toggleBusMute(name));
+            strip.querySelector('[data-bus-solo]')?.addEventListener('click', () => this._toggleBusSolo(name));
 
             // Fader drag
             const track = strip.querySelector('.kas-fader-track');
@@ -979,10 +994,11 @@ class AudioStudio {
         const gain  = parseFloat(relY.toFixed(2));
         const pct   = Math.round(gain * 100);
 
-        // Update UI
-        const fill  = document.getElementById(`fader-fill-${busName}`);
-        const thumb = document.getElementById(`fader-thumb-${busName}`);
-        const val   = document.getElementById(`fader-val-${busName}`);
+        // Update UI. The track element (captured on pointer-down) owns the
+        // fill/thumb/value nodes; bus names are never used as DOM ids.
+        const fill  = trackEl?.querySelector('.kas-fader-fill');
+        const thumb = trackEl?.querySelector('.kas-fader-thumb');
+        const val   = trackEl?.parentElement?.querySelector('.kas-strip-val');
         if (fill)  fill.style.height = pct + '%';
         if (thumb) thumb.style.bottom = pct + '%';
         if (val)   val.textContent = pct + '%';
@@ -1000,15 +1016,23 @@ class AudioStudio {
         }
     }
 
+    _stripForBus(name) {
+        const strips = document.querySelectorAll('#kas-mixer-strips .kas-strip');
+        for (const strip of strips) {
+            if (strip.querySelector('.kas-fader-track')?.dataset.bus === name) return strip;
+        }
+        return null;
+    }
+
     _toggleBusMute(name) {
-        const btn = document.getElementById(`strip-mute-${name}`);
+        const btn = this._stripForBus(name)?.querySelector('[data-bus-mute]');
         if (!btn) return;
         const on = btn.classList.toggle('on');
         if (window.KAE) window.KAE.muteBus(name, on);
     }
 
     _toggleBusSolo(name) {
-        document.getElementById(`strip-solo-${name}`)?.classList.toggle('on');
+        this._stripForBus(name)?.querySelector('[data-bus-solo]')?.classList.toggle('on');
     }
 
     _resetMixer() {
@@ -1043,7 +1067,7 @@ class AudioStudio {
             const on    = Math.round(level * segs);
 
             ['L', 'R'].forEach(ch => {
-                const meter = document.getElementById(`meter-${name}-${ch}`);
+                const meter = this._stripForBus(name)?.querySelector(`.kas-meter[data-meter-channel="${ch}"]`);
                 if (!meter) return;
                 const segEls = meter.querySelectorAll('.kas-meter-seg');
                 segEls.forEach((seg, i) => {
@@ -1273,7 +1297,7 @@ class AudioStudio {
         const renderGroup = (groupName, groupData, icon) => {
             const header = document.createElement('div');
             header.className = 'kas-tree-category';
-            header.innerHTML = `${icon} ${groupName.toUpperCase()}`;
+            header.innerHTML = `${icon} ${_escapeHtml(String(groupName).toUpperCase())}`;
             container.appendChild(header);
 
             for (const [key, val] of Object.entries(groupData || {})) {
@@ -1285,13 +1309,17 @@ class AudioStudio {
                 card.innerHTML = `
                     <div class="kas-context-icon">${icon}</div>
                     <div class="kas-context-info">
-                        <div class="kas-context-name">${key}</div>
-                        <div class="kas-context-track ${val ? 'assigned' : ''}">${val || 'No track assigned'}</div>
+                        <div class="kas-context-name">${_escapeHtml(key)}</div>
+                        <div class="kas-context-track ${val ? 'assigned' : ''}">${_escapeHtml(val || 'No track assigned')}</div>
                     </div>
-                    <button class="kas-btn icon danger" style="font-size:10px;padding:4px 6px;" onclick="event.stopPropagation();kas._deleteMusicContext('${groupName}','${key}')">
+                    <button type="button" class="kas-btn icon danger kas-context-delete" style="font-size:10px;padding:4px 6px;" title="Delete context">
                         <i class="fas fa-times"></i>
                     </button>
                 `;
+                card.querySelector('.kas-context-delete')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this._deleteMusicContext(groupName, key);
+                });
                 card.onclick = () => {
                     this.activeContextGroup = groupName;
                     this.activeContextKey   = key;
@@ -1400,24 +1428,26 @@ class AudioStudio {
             card.className = 'kas-bus-card';
             card.innerHTML = `
                 <div class="kas-bus-card-header">
-                    <div class="kas-bus-name">${name.toUpperCase()}</div>
+                    <div class="kas-bus-name">${_escapeHtml(String(name).toUpperCase())}</div>
                     <div style="display:flex;align-items:center;gap:8px;">
-                        ${cfg.parent ? `<span class="kas-chip">→ ${cfg.parent}</span>` : '<span class="kas-chip" style="color:var(--kas-red);">ROOT</span>'}
+                        ${cfg.parent ? `<span class="kas-chip">→ ${_escapeHtml(cfg.parent)}</span>` : '<span class="kas-chip" style="color:var(--kas-red);">ROOT</span>'}
                         ${cfg.ducking ? '<span class="kas-chip mapped">duck</span>' : ''}
                     </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:12px;">
-                    <canvas class="kas-spectrum" id="bus-spectrum-${name}" height="48"></canvas>
+                    <canvas class="kas-spectrum" data-bus-spectrum="${_escapeHtml(name)}" height="48"></canvas>
                     <div style="text-align:right;flex-shrink:0;">
                         <div style="font-size:16px;font-weight:700;font-family:var(--font-mono);color:var(--kas-red);">${pct}%</div>
                         <div style="font-size:10px;color:var(--text-muted);">gain</div>
                     </div>
                 </div>
                 <div style="margin-top:8px;">
-                    <input type="range" class="kas-range" min="0" max="1.5" step="0.01" value="${cfg.gain ?? 1}" 
-                        oninput="kas._onBusGainInput('${name}', parseFloat(this.value))">
+                    <input type="range" class="kas-range kas-bus-gain" min="0" max="1.5" step="0.01" value="${Number.isFinite(Number(cfg.gain ?? 1)) ? Number(cfg.gain ?? 1) : 1}">
                 </div>
             `;
+            card.querySelector('.kas-bus-gain')?.addEventListener('input', (e) => {
+                this._onBusGainInput(name, parseFloat(e.currentTarget.value));
+            });
             container.appendChild(card);
         }
     }
@@ -1807,3 +1837,63 @@ window.kas = kas; // expose for inline onclick handlers
 
 // Bind synth buttons after DOM is ready
 window.addEventListener('load', () => { kas._bindSynthButtons(); });
+
+// --- CSP Wave-2: delegated actions (formerly inline on* handlers) ---
+(function installCspDelegator() {
+    const SPECIALS = {
+        goTools: () => { window.location.href = 'tools.html'; },
+        goDashboard: () => { window.location.href = 'dashboard.html'; },
+        clickFileInput: () => document.getElementById('file-input')?.click(),
+    };
+    function resolveFn(name) {
+        if (name.startsWith('window.')) return window[name.slice(7)];
+        if (name.includes('.')) return name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), window);
+        return window[name];
+    }
+    function exprVal(expr, el, event) {
+        if (expr === 'this.value') return el.value;
+        if (expr === 'this.checked') return el.checked;
+        if (expr === 'this') return el;
+        if (expr === 'event') return event;
+        if (expr === 'this.valueEqTrue') return el.value === 'true';
+        if (expr.startsWith('parseInt:')) return parseInt(exprVal(expr.slice(9), el, event), 10);
+        return undefined;
+    }
+    function resolveCall(spec, el, event) {
+        const bar = spec.indexOf('|');
+        const fnName = bar >= 0 ? spec.slice(0, bar) : spec;
+        const mod = bar >= 0 ? spec.slice(bar + 1) : null;
+        let args = [];
+        if (el.dataset.args) {
+            try { args = JSON.parse(el.dataset.args).map(a => (a && typeof a === 'object' && '__expr__' in a) ? exprVal(a.__expr__, el, event) : a); }
+            catch (err) { console.warn('[CSP] bad data-args', err); return; }
+        } else if (el.dataset.arg !== undefined) {
+            args = [/^-?\d+(\.\d+)?$/.test(el.dataset.arg) ? Number(el.dataset.arg) : el.dataset.arg];
+        }
+        if (mod && mod.startsWith('then:')) {
+            const first = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof first === 'function') first(...args);
+            const second = resolveFn(mod.slice(5));
+            if (typeof second === 'function') second();
+            return;
+        }
+        if (mod === 'thenClose') {
+            const fn = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof fn === 'function') fn(...args);
+            if (typeof window.closeAllDropdowns === 'function') window.closeAllDropdowns();
+            return;
+        }
+        if (mod && mod !== 'args') args = [exprVal(mod, el, event)];
+        const fn = SPECIALS[fnName] || resolveFn(fnName);
+        if (typeof fn !== 'function') { console.warn('[CSP] handler not found:', fnName); return; }
+        fn(...args);
+    }
+    ['click', 'change', 'input', 'keyup'].forEach((evName) => {
+        document.addEventListener(evName, (e) => {
+            const el = e.target.closest && e.target.closest('[data-action^="call:"]');
+            if (!el) return;
+            if (el.dataset.cspEvent && el.dataset.cspEvent !== 'on' + evName) return;
+            resolveCall(el.dataset.action.slice(5), el, e);
+        });
+    });
+})();

@@ -133,7 +133,7 @@ app.use(['/api/history', '/api/ai'], (req, res) => {
         proxyRes.on('error', (err) => {
             if (!res.headersSent) {
                 if (isAIMetricsRequest(req)) return sendOfflineMetrics(res);
-                res.status(502).json({ error: "IRAB Backend Proxy Error", details: err.message });
+                console.error('[IRAB Proxy] Backend response error:', err); res.status(502).json({ error: 'IRAB Backend Proxy Error' });
             } else {
                 res.end();
             }
@@ -144,7 +144,7 @@ app.use(['/api/history', '/api/ai'], (req, res) => {
     connector.on('error', (err) => {
         if (!res.headersSent) {
             if (isAIMetricsRequest(req)) return sendOfflineMetrics(res);
-            res.status(502).json({ error: "IRAB Backend Offline", details: err.message });
+            console.error('[IRAB Proxy] Backend unavailable:', err); res.status(502).json({ error: 'IRAB Backend Offline' });
         } else {
             res.end();
         }
@@ -350,6 +350,12 @@ const LONG_CACHE_RE = /^\/(lib|fonts|studio-dist\/assets|sprite-art|muzikler)\//
 const staticOpts = {
     etag: true,
     lastModified: true,
+    // FINDING-03 (overlay half closed via realpath in overlayHandler): never
+    // follow symlinks out of the served roots, and never serve dotfiles
+    // (.git/, .env, *.bak leftovers). serve-static semantics: a symlink
+    // component in the path 404s instead of escaping the root (fail-closed).
+    followSymlinks: false,
+    dotfiles: 'ignore',
     setHeaders: (res, filePath) => {
         const rel = '/' + path.relative(path.join(__dirname, 'public'), filePath).split(path.sep).join('/');
         if (LONG_CACHE_RE.test(rel)) {

@@ -23,6 +23,20 @@ test('GET /api — lists levels (empty for root)', async () => {
   assert.ok(Array.isArray(res.data.levels));
 });
 
+test('normalizeLevelPayload — canonicalizes RPG spawn pixels correctly', () => {
+  const normalized = levelsRouter.normalizeLevelPayload({
+    name: 'Pixel Spawn', width: 40, height: 30,
+    spawnX: 240, spawnY: 912, exit: null, layers: [[]],
+  }, null, 'pixel_spawn');
+  assert.equal(normalized.schemaVersion, 1);
+  assert.equal(normalized.id, 'pixel_spawn');
+  assert.deepEqual(normalized.spawn, { x: 5, y: 19 });
+  assert.equal(normalized.spawnX, 240);
+  assert.equal(normalized.spawnY, 912);
+  assert.equal(normalized.goal, undefined);
+  assert.ok(levelsRouter.validateLevelPayload(normalized).some(p => p.includes('missing goal/exit')));
+});
+
 test('POST /api/save-level — saves a platformer level', async () => {
   await cleanupTestProjects();
   const projectName = await createTestProject('lvl_save');
@@ -45,6 +59,9 @@ test('POST /api/save-level — saves a platformer level', async () => {
   const saved = JSON.parse(await fs.readFile(levelPath, 'utf8'));
   assert.equal(saved.name, 'Test Level');
   assert.equal(saved.engineType, 'platformer-2d');
+  assert.equal(saved.schemaVersion, 1);
+  assert.equal(saved.id, 'test-level-1');
+  assert.ok(Array.isArray(res.data.warnings));
   resetActiveProject();
 });
 
@@ -90,6 +107,9 @@ test('POST /api/levels/:filename — saves a generic level', async () => {
   const saved = JSON.parse(await fs.readFile(path.join(activeDir, 'test-generic.json'), 'utf8'));
   assert.equal(saved.name, 'Generic Level');
   assert.equal(saved.engineType, 'rpg-topdown');
+  assert.equal(saved.schemaVersion, 1);
+  assert.equal(saved.id, 'test-generic');
+  assert.ok(Array.isArray(res.data.warnings));
 
   await fs.unlink(path.join(activeDir, 'test-generic.json')).catch(() => {});
 });

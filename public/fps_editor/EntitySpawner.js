@@ -75,6 +75,15 @@ const EntitySpawner = (() => {
     function _meta(type)    { return ENT_META[type] || { icon: '●', label: type, color: '#aaa', cat: 'misc' }; }
     function _trgMeta(evt)  { return TRG_META[evt]  || { icon: '⚡', color: '#888' }; }
     function _shortId(id)   { return id ? id.slice(-6) : '???'; }
+    function _escapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function _safeColor(value, fallback) {
+        const c = String(value || '');
+        return /^#[0-9a-f]{3,8}$/i.test(c) || /^[a-z]+$/i.test(c) ? c : fallback;
+    }
 
     // ── entity UI ─────────────────────────────────────────────────────────────
 
@@ -143,7 +152,7 @@ const EntitySpawner = (() => {
     <div id="es-patrol-section" style="display:none">
         <div class="section-header">PATROL WAYPOINTS</div>
         <div id="es-waypoints" style="margin-bottom:8px"></div>
-        <button class="action-btn" onclick="EntitySpawner.addWaypoint()"><i class="fas fa-plus"></i> Add Waypoint</button>
+        <button type="button" class="action-btn" data-es-action="addWaypoint"><i class="fas fa-plus"></i> Add Waypoint</button>
     </div>
 
     <!-- weapon settings -->
@@ -185,13 +194,13 @@ const EntitySpawner = (() => {
 
     <!-- custom props -->
     <div class="section-header">CUSTOM PROPS
-        <button class="tool-btn" style="float:right;width:24px;height:24px;" onclick="EntitySpawner._addCustomProp()">+</button>
+        <button type="button" class="tool-btn" style="float:right;width:24px;height:24px;" data-es-action="addCustomProp">+</button>
     </div>
     <div id="es-custom-props" style="margin-bottom:10px"></div>
 
     <div style="display:flex;gap:4px;margin-top:20px">
-        <button class="action-btn primary" style="flex:1" onclick="EntitySpawner._applyEntProps()"><i class="fas fa-check"></i> Apply</button>
-        <button class="action-btn danger" style="flex:1" onclick="EntitySpawner._deleteEnt()"><i class="fas fa-trash"></i> Delete</button>
+        <button type="button" class="action-btn primary" style="flex:1" data-es-action="applyEntProps"><i class="fas fa-check"></i> Apply</button>
+        <button type="button" class="action-btn danger" style="flex:1" data-es-action="deleteEnt"><i class="fas fa-trash"></i> Delete</button>
     </div>
 </div>
 
@@ -227,13 +236,24 @@ const EntitySpawner = (() => {
         </div>
     </div>
     <div style="display:flex;gap:4px;margin-top:20px">
-        <button class="action-btn primary" style="flex:1" onclick="EntitySpawner._applyTrgProps()"><i class="fas fa-check"></i> Apply</button>
-        <button class="action-btn danger" style="flex:1" onclick="EntitySpawner._deleteTrg()"><i class="fas fa-trash"></i> Delete</button>
+        <button type="button" class="action-btn primary" style="flex:1" data-es-action="applyTrgProps"><i class="fas fa-check"></i> Apply</button>
+        <button type="button" class="action-btn danger" style="flex:1" data-es-action="deleteTrg"><i class="fas fa-trash"></i> Delete</button>
     </div>
 </div>
 `;
         _elEntProps = _propsMount.querySelector('#es-ent-props');
         _elTrgProps = _propsMount.querySelector('#es-trg-props');
+        _propsMount.querySelectorAll('[data-es-action]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const action = btn.dataset.esAction;
+                if (action === 'addWaypoint') addWaypoint();
+                else if (action === 'addCustomProp') _addCustomProp();
+                else if (action === 'applyEntProps') _applyEntProps();
+                else if (action === 'deleteEnt') _deleteEnt();
+                else if (action === 'applyTrgProps') _applyTrgProps();
+                else if (action === 'deleteTrg') _deleteTrg();
+            });
+        });
     }
 
     // ── entity list rebuild ───────────────────────────────────────────────────
@@ -255,9 +275,9 @@ const EntitySpawner = (() => {
             row.className = `entity-item ${sel ? 'active' : ''}`;
             
             row.innerHTML = `
-                <span class="entity-icon" style="color:${m.color}"><i class="${m.icon}"></i></span>
-                <span class="entity-name">${m.label}</span>
-                <span class="entity-badge">${ent.x?.toFixed(1)},${ent.z?.toFixed(1)}</span>
+                <span class="entity-icon" style="color:${_safeColor(m.color, '#aaa')}"><i class="${_escapeHtml(m.icon)}"></i></span>
+                <span class="entity-name">${_escapeHtml(m.label)}</span>
+                <span class="entity-badge">${Number.isFinite(Number(ent.x)) ? Number(ent.x).toFixed(1) : '0.0'},${Number.isFinite(Number(ent.z)) ? Number(ent.z).toFixed(1) : '0.0'}</span>
             `;
             row.addEventListener('click', () => selectEntity(ent.id));
             _elEntList.appendChild(row);
@@ -322,20 +342,25 @@ const EntitySpawner = (() => {
         el.innerHTML = wps.map((wp, i) => `
             <div style="display:flex;align-items:center;gap:4px;margin-bottom:3px">
                 <span style="color:#666;font-size:.75rem;min-width:18px">${i + 1}.</span>
-                <input type="number" step="0.5" value="${wp.x?.toFixed(2) ?? 0}"
-                    data-wp="${i}" data-axis="x"
-                    onchange="EntitySpawner._updateWaypoint(${i},'x',this.value)"
+                <input type="number" step="0.5" value="${Number.isFinite(Number(wp.x)) ? Number(wp.x).toFixed(2) : '0'}"
+                    data-wp="${i}" data-axis="x" class="es-waypoint-input"
                     style="width:44px;background:#000;border:1px solid #333;color:#ccc;
                     font-size:.78rem;padding:2px 3px;outline:none">
-                <input type="number" step="0.5" value="${wp.z?.toFixed(2) ?? 0}"
-                    data-wp="${i}" data-axis="z"
-                    onchange="EntitySpawner._updateWaypoint(${i},'z',this.value)"
+                <input type="number" step="0.5" value="${Number.isFinite(Number(wp.z)) ? Number(wp.z).toFixed(2) : '0'}"
+                    data-wp="${i}" data-axis="z" class="es-waypoint-input"
                     style="width:44px;background:#000;border:1px solid #333;color:#ccc;
                     font-size:.78rem;padding:2px 3px;outline:none">
-                <button class="action-btn" style="padding:1px 5px;color:#e74c3c;font-size:.75rem"
-                    onclick="EntitySpawner.removeWaypoint(${i})">✕</button>
+                <button type="button" class="action-btn es-waypoint-remove" data-wp="${i}" style="padding:1px 5px;color:#e74c3c;font-size:.75rem">✕</button>
             </div>
         `).join('');
+        el.querySelectorAll('.es-waypoint-input').forEach((input) => {
+            input.addEventListener('change', () => {
+                _updateWaypoint(Number(input.dataset.wp), input.dataset.axis, input.value);
+            });
+        });
+        el.querySelectorAll('.es-waypoint-remove').forEach((button) => {
+            button.addEventListener('click', () => removeWaypoint(Number(button.dataset.wp)));
+        });
     }
 
     function addWaypoint() {
@@ -376,19 +401,25 @@ const EntitySpawner = (() => {
             el.innerHTML = '<div style="color:#444;font-size:.78rem">None.</div>';
             return;
         }
-        el.innerHTML = keys.map(k => `
+        el.innerHTML = keys.map((k, idx) => `
             <div style="display:flex;align-items:center;gap:3px;margin-bottom:3px">
-                <input type="text" value="${k}" readonly
+                <input type="text" value="${_escapeHtml(k)}" readonly
                     style="width:70px;background:#0a0a0a;border:1px solid #222;color:#777;
                     font-size:.75rem;padding:2px 4px;outline:none">
-                <input type="text" value="${String(custom[k])}"
-                    onchange="EntitySpawner._updateCustomProp('${k}',this.value)"
+                <input type="text" value="${_escapeHtml(String(custom[k] ?? ''))}" data-custom-prop-value data-prop-index="${idx}"
                     style="flex:1;background:#000;border:1px solid #333;color:#ccc;
                     font-size:.75rem;padding:2px 4px;outline:none">
-                <button class="action-btn" style="padding:1px 5px;color:#e74c3c;font-size:.75rem"
-                    onclick="EntitySpawner._deleteCustomProp('${k}')">✕</button>
+                <button type="button" class="action-btn" data-custom-prop-delete data-prop-index="${idx}" style="padding:1px 5px;color:#e74c3c;font-size:.75rem">✕</button>
             </div>
         `).join('');
+        el.querySelectorAll('[data-custom-prop-value]').forEach((input) => {
+            input.addEventListener('change', () => {
+                _updateCustomProp(keys[Number(input.dataset.propIndex)], input.value);
+            });
+        });
+        el.querySelectorAll('[data-custom-prop-delete]').forEach((button) => {
+            button.addEventListener('click', () => _deleteCustomProp(keys[Number(button.dataset.propIndex)]));
+        });
     }
 
     function _addCustomProp() {
@@ -475,9 +506,9 @@ const EntitySpawner = (() => {
             row.className = `trigger-item ${sel ? 'active' : ''}`;
             
             row.innerHTML = `
-                <span class="trigger-icon" style="color:${m.color}"><i class="${m.icon}"></i></span>
-                <span class="entity-name">${trg.event}</span>
-                <span class="entity-badge">${_shortId(trg.id)}</span>
+                <span class="trigger-icon" style="color:${_safeColor(m.color, '#888')}"><i class="${_escapeHtml(m.icon)}"></i></span>
+                <span class="entity-name">${_escapeHtml(trg.event || '')}</span>
+                <span class="entity-badge">${_escapeHtml(_shortId(trg.id))}</span>
             `;
             row.addEventListener('click', () => selectTrigger(trg.id));
             _elTrgList.appendChild(row);

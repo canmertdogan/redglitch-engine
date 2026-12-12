@@ -1,11 +1,14 @@
 {
-  "name": "Test Campaign",
-  "description": "A simple test campaign for slot system testing",
-  "version": "1.0.0",
-      "author": "Redglitch Engine",  "metadata": {
+  "schemaVersion": 2,
+  "metadata": {
     "pattern": "linear",
     "difficulty": "easy",
-    "estimatedPlaytime": "10-15 minutes"
+    "estimatedPlaytime": "10-15 minutes",
+    "name": "Test Campaign",
+    "description": "A simple test campaign for slot system testing",
+    "author": "Redglitch Engine",
+    "version": "1.0.0",
+    "id": "test_campaign"
   },
   "nodes": [
     {

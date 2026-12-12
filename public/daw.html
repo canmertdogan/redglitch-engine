@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws: http:; img-src 'self' data: blob:;">
     <title>Redglitch Audio Studio — Redglitch Engine</title>
     <meta name="description" content="Professional audio event mapping, mixing, and sound design for Redglitch Engine games.">
     <link href="fonts/fonts.css" rel="stylesheet">
@@ -60,7 +61,7 @@
             <button class="kas-btn primary" id="kas-btn-sync">
                 <i class="fas fa-cloud-upload-alt"></i> SYNC
             </button>
-            <button class="kas-btn icon" onclick="window.location.href='tools.html'" title="Back to Tools">
+            <button class="kas-btn icon" data-csp-event="onclick" data-action="call:goTools" title="Back to Tools">
                 <i class="fas fa-arrow-left"></i>
             </button>
         </div>

@@ -133,7 +133,7 @@ router.get('/dialogues', async (req, res) => {
         res.json(safeParseJSON(data, 'dialogues'));
     } catch (err) {
         if (err.code === 'INVALID_JSON') {
-            return res.status(500).json({ error: err.message });
+            console.error('[Cutscenes:Dialogues] Invalid stored JSON:', err); return res.status(500).json({ error: 'Dialogues file is corrupted', code: 'INVALID_JSON' });
         }
         res.json([]);
     }

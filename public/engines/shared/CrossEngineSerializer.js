@@ -131,7 +131,17 @@ window.CrossEngineSerializer = class CrossEngineSerializer {
                 }
             });
         }
-        
+
+        // Failed quests — previously dropped, so a failed quest resurrected
+        // as 'active' on the next load.
+        if (questSystem.failedQuests && Array.isArray(questSystem.failedQuests)) {
+            questSystem.failedQuests.forEach(questId => {
+                if (!quests[questId]) {
+                    quests[questId] = { status: 'failed' };
+                }
+            });
+        }
+
         return quests;
     }
     
@@ -192,7 +202,7 @@ window.CrossEngineSerializer = class CrossEngineSerializer {
      * @param {Object} achievementSystem - Achievement system instance to populate
      */
     static deserializeAchievements(achievements, achievementSystem) {
-        if (!achievementSystem || !achievements) return;
+        if (!achievementSystem || !Array.isArray(achievements)) return;
         
         if (!achievementSystem.unlockedAchievements) {
             achievementSystem.unlockedAchievements = [];
@@ -350,35 +360,35 @@ window.CrossEngineSerializer = class CrossEngineSerializer {
         // Direction
         if (playerData.direction !== undefined) player.direction = playerData.direction;
         
-        // Inventory
-        if (playerData.inventory) {
+        // Inventory — authoritative when present: an explicitly saved empty
+        // array must clear stale slots, not leave ghosts behind.
+        if (playerData.inventory !== undefined) {
             engine.inventory = this.deserializeInventory(playerData.inventory);
         }
-        
-        // Equipment
-        if (playerData.equipment) {
+
+        // Equipment — authoritative when present (same ghost-slot rule).
+        if (playerData.equipment !== undefined) {
             player.equipment = {};
             this.safeMerge(player.equipment, this.deserializeEquipment(playerData.equipment));
         }
-        
+
         // Quests
-        if (playerData.quests && engine.questSystem) {
+        if (playerData.quests !== undefined && engine.questSystem) {
             this.deserializeQuests(playerData.quests, engine.questSystem);
         }
-        
+
         // Achievements
-        if (playerData.achievements && engine.achievementSystem) {
+        if (playerData.achievements !== undefined && engine.achievementSystem) {
             this.deserializeAchievements(playerData.achievements, engine.achievementSystem);
         }
-        
-        // Skills
-        if (playerData.skills) {
-            if (!player.skills) player.skills = [];
+
+        // Skills — authoritative when present.
+        if (playerData.skills !== undefined) {
             player.skills = this.deserializeSkills(playerData.skills);
         }
-        
-        // Flags
-        if (playerData.flags) {
+
+        // Flags — authoritative when present.
+        if (playerData.flags !== undefined) {
             engine.flags = {};
             this.safeMerge(engine.flags, this.deserializeFlags(playerData.flags));
         }

@@ -1,0 +1,188 @@
+/* splash.css - styles extracted verbatim from splash.html (CSP Wave-2 batch). */
+
+:root {
+    --bg: #050001;
+    --accent: #ff1e27;
+    --accent-glow: #ff2a5f;
+    --text: #ffffff;
+    --text-dim: rgba(255, 255, 255, 0.5);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: var(--bg);
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    font-family: 'VT323', monospace;
+    color: var(--text);
+    
+    image-rendering: pixelated;
+}
+
+/* Alive Red Background */
+.ambient-glow {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(255, 30, 39, 0.15) 0%, transparent 80%);
+    animation: breathe 4s infinite alternate ease-in-out;
+    z-index: 0;
+    pointer-events: none;
+}
+
+@keyframes breathe {
+    0% { opacity: 0.5; transform: scale(1); }
+    100% { opacity: 1; transform: scale(1.1); }
+}
+
+.crt-scanlines {
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.2) 2px,
+        rgba(0, 0, 0, 0.2) 4px
+    );
+    z-index: 999;
+    pointer-events: none;
+}
+
+.vignette {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle, transparent 40%, rgba(0, 0, 0, 0.95) 100%);
+    z-index: 998;
+    pointer-events: none;
+}
+
+#warp-canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0.5;
+    mix-blend-mode: screen;
+}
+
+/* Top Left Branding */
+.top-left-brand {
+    position: absolute;
+    top: 50px;
+    left: 60px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.logo {
+    width: 56px;
+    height: 56px;
+    filter: drop-shadow(0 0 15px var(--accent-glow));
+    /* In case the icon is white/black, tint it heavily red */
+    /* If it's already red, this just enhances it */
+    -webkit-filter: drop-shadow(0 0 15px var(--accent-glow));
+}
+
+.brand-text {
+    font-size: 3.5rem;
+    color: var(--text);
+    letter-spacing: 14px;
+    line-height: 1;
+    text-transform: uppercase;
+    text-shadow: 0 0 30px var(--accent-glow), 2px 2px 0px var(--accent);
+    animation: glitch 4s infinite alternate-reverse;
+}
+
+@keyframes glitch {
+    0% { transform: translate(0, 0); text-shadow: 0 0 30px var(--accent-glow), 2px 2px 0px var(--accent); }
+    2% { transform: translate(-2px, 1px); text-shadow: 0 0 30px var(--accent-glow), -2px -1px 0px #0ff; }
+    4% { transform: translate(2px, -1px); text-shadow: 0 0 30px var(--accent-glow), 2px -1px 0px var(--accent); }
+    6% { transform: translate(0, 0); text-shadow: 0 0 30px var(--accent-glow), 2px 2px 0px var(--accent); }
+    100% { transform: translate(0, 0); text-shadow: 0 0 30px var(--accent-glow), 2px 2px 0px var(--accent); }
+}
+
+/* Bottom Section */
+.bottom-section {
+    position: absolute;
+    bottom: 60px;
+    left: 60px;
+    right: 60px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.bottom-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+
+#boot-log {
+    width: 400px;
+    height: 120px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    font-size: 1.2rem;
+    color: var(--text-dim);
+    line-height: 1.5;
+    letter-spacing: 2px;
+}
+.log-line { opacity: 0.6; }
+.log-line:last-child { opacity: 1; color: var(--accent); text-shadow: 0 0 10px var(--accent-glow); }
+
+.status-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+#status-text {
+    font-size: 1.2rem;
+    color: var(--text-dim);
+    letter-spacing: 6px;
+}
+
+#pct {
+    font-size: 3rem;
+    color: #fff;
+    letter-spacing: 4px;
+    text-shadow: 0 0 20px var(--accent-glow);
+    line-height: 1;
+}
+
+/* Glowing Progress Bar */
+.progress-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 30, 39, 0.1);
+    position: relative;
+    box-shadow: 0 0 10px rgba(255, 30, 39, 0.1);
+    overflow: hidden;
+    border-radius: 4px;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #fff;
+    box-shadow: 0 0 20px 8px var(--accent-glow), 0 0 40px 15px rgba(255, 42, 95, 0.4);
+    transition: width 0.1s linear;
+    border-radius: 4px;
+}
+
+/* Hidden elements required by JS */
+.hidden-sys {
+    display: none !important;
+}

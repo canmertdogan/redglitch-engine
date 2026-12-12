@@ -13,6 +13,18 @@ function validateSaveParams(username, slot) {
     return isSafeKey(username) && isSafeKey(slot);
 }
 
+function parseStoredJSON(data, label) {
+    try { return JSON.parse(data); } catch (e) {
+        const err = new Error(`Invalid JSON in ${label}`);
+        err.code = 'INVALID_JSON';
+        throw err;
+    }
+}
+
+async function preserveCorruptCopy(filePath) {
+    try { await fs.copyFile(filePath, filePath + '.corrupt-' + Date.now()); } catch (_) {}
+}
+
 // GET save file
 router.get('/save/:username/:slot', async (req, res) => {
     const { username, slot } = req.params;
@@ -21,9 +33,11 @@ router.get('/save/:username/:slot', async (req, res) => {
     const filePath = path.join(activeProject, 'data', 'saves', `${username}_${slot}.json`);
     try {
         const data = await fs.readFile(filePath, 'utf8');
-        res.json(JSON.parse(data));
+        try { res.json(parseStoredJSON(data, 'save')); }
+        catch (e) { await preserveCorruptCopy(filePath); res.status(500).json({ error: 'Save file is corrupted', code: 'INVALID_JSON' }); }
     } catch (err) {
-        res.status(404).json({ error: 'Save not found' });
+        if (err.code === 'ENOENT') res.status(404).json({ error: 'Save not found' });
+        else res.status(500).json({ error: 'Failed to load save' });
     }
 });
 
@@ -50,10 +64,15 @@ router.get('/profile/:username', async (req, res) => {
     const filePath = path.join(activeProject, 'data', 'profiles', `${username}.json`);
     try {
         const data = await fs.readFile(filePath, 'utf8');
-        res.json(JSON.parse(data));
+        try { res.json(parseStoredJSON(data, 'profile')); }
+        catch (e) { await preserveCorruptCopy(filePath); res.status(500).json({ error: 'Profile file is corrupted', code: 'INVALID_JSON' }); }
     } catch (err) {
-        // Return default profile instead of 404
-        res.json({ hp: 100, mana: 50, stamina: 100, speed: 250 });
+        if (err.code === 'ENOENT') {
+            // Return default profile instead of 404
+            res.json({ hp: 100, mana: 50, stamina: 100, speed: 250 });
+        } else {
+            res.status(500).json({ error: 'Failed to load profile' });
+        }
     }
 });
 
@@ -80,9 +99,11 @@ router.get('/achievements/:username', async (req, res) => {
     const filePath = path.join(activeProject, 'data', 'achievements', `${username}.json`);
     try {
         const data = await fs.readFile(filePath, 'utf8');
-        res.json(JSON.parse(data));
+        try { res.json(parseStoredJSON(data, 'achievements')); }
+        catch (e) { await preserveCorruptCopy(filePath); res.status(500).json({ error: 'Achievements file is corrupted', code: 'INVALID_JSON' }); }
     } catch (err) {
-        res.json({ unlocked: [] });
+        if (err.code === 'ENOENT') res.json({ unlocked: [] });
+        else res.status(500).json({ error: 'Failed to load achievements' });
     }
 });
 

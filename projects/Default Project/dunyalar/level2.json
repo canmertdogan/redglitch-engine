@@ -1,7 +1,7 @@
 {
   "width": 100,
   "height": 60,
-  "type": "topdown",
+  "type": "rpg-topdown",
   "tilesetPath": "WORLD_PIXEL_ART",
   "layers": [
     [
@@ -24883,8 +24883,21 @@
     "x": 55,
     "y": 40
   },
-  "exit": null,
+  "exit": {
+    "x": 56,
+    "y": 15
+  },
   "weather": "none",
   "lighting": "day",
-  "engineType": "rpg-topdown"
+  "engineType": "rpg-topdown",
+  "schemaVersion": 1,
+  "version": "1.0",
+  "id": "level2",
+  "name": "level2",
+  "spawnX": 2640,
+  "spawnY": 1920,
+  "goal": {
+    "x": 56,
+    "y": 15
+  }
 }

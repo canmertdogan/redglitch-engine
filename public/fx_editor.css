@@ -1,0 +1,59 @@
+/* fx_editor.css - styles extracted verbatim from fx_editor.html (CSP Wave-2 batch). */
+
+:root {
+    --bg: #05080f;
+    --panel: #101726;
+    --accent: #ff0000;
+    --text: #cfd8dc;
+    --border: #1f2b42;
+}
+body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'VT323', monospace; display: flex; height: 100vh; overflow: hidden;
+    font-size: 18px; image-rendering: pixelated;
+}
+
+/* SIDEBAR */
+#sidebar {
+    width: 320px; background: var(--panel); border-right: 2px solid var(--border);
+    display: flex; flex-direction: column; padding: 15px; gap: 15px; overflow-y: auto; flex-shrink: 0;
+}
+
+/* VIEWPORT */
+#viewport {
+    flex-grow: 1; position: relative; background: #000;
+    display: flex; align-items: center; justify-content: center;
+    background-image: 
+        linear-gradient(#111 1px, transparent 1px),
+        linear-gradient(90deg, #111 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+canvas { border: 1px solid var(--border); box-shadow: 0 0 50px rgba(0,0,0,0.5); }
+
+/* CONTROLS */
+.group { border: 1px solid var(--border); padding: 10px; background: rgba(0,0,0,0.2); }
+.group-title { color: var(--accent); margin-bottom: 10px; font-weight: bold; border-bottom: 1px solid var(--border); }
+
+.row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.row label { font-size: 0.9rem; color: #888; }
+
+input[type="range"] { width: 100px; }
+input[type="color"] { background: none; border: none; width: 30px; height: 30px; cursor: pointer; }
+input[type="text"], input[type="number"], select {
+    background: #000; border: 1px solid #444; color: var(--accent);
+    padding: 4px; font-family: inherit; font-size: 1rem; width: 120px;
+}
+
+.btn {
+    background: var(--bg); border: 1px solid var(--accent); color: var(--accent);
+    padding: 8px; cursor: pointer; text-align: center; width: 100%; font-family: inherit; font-size: 1.1rem;
+}
+.btn:hover { background: var(--accent); color: #000; }
+
+h2 { margin: 0 0 10px 0; color: var(--accent); text-shadow: 2px 2px 0 #000; text-align: center; }
+
+/* PREVIEW CONTROLS overlay */
+#preview-controls {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; background: rgba(0,0,0,0.8); padding: 10px; border: 1px solid #444;
+}

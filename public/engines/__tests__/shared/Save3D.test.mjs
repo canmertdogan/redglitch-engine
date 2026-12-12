@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   isSave3D, isSave2D, serialize3DPlayerState, deserialize3DPlayerState,
   serializeSavePayload3D, deserializeSavePayload3D, migrateSavePayload,
-  SAVE_3D_SCHEMA,
+  SAVE_3D_SCHEMA, LEGACY_SAVE_3D_SCHEMAS, isMigratableSave3DSchema,
 } from '../../shared/Save3D.js';
 
 test('isSave3D — detects schema guard', () => {
@@ -100,4 +100,52 @@ test('migrateSavePayload — normalizes missing fields', () => {
   assert.deepEqual(result.collectedItems, []);
   assert.equal(result.lastCheckpoint, null);
   assert.deepEqual(result.levelState, {});
+});
+
+test('isMigratableSave3DSchema — current and legacy schemas only', () => {
+  assert.equal(isMigratableSave3DSchema(SAVE_3D_SCHEMA), true);
+  for (const schema of LEGACY_SAVE_3D_SCHEMAS) assert.equal(isMigratableSave3DSchema(schema), true);
+  assert.equal(isMigratableSave3DSchema('redglitch.2d.save.v1'), false);
+  assert.equal(isMigratableSave3DSchema('v2'), false);
+  assert.equal(isMigratableSave3DSchema(undefined), false);
+});
+
+test('deserializeSavePayload3D — migrates v2 saves forward instead of rejecting', () => {
+  const v2 = { _schema: 'redglitch.3d.save.v2', _version: '2.0.0', engineType: 'fps-3d', player: { hp: 42 } };
+  const result = deserializeSavePayload3D({ ...v2 });
+  assert.notEqual(result, null);
+  assert.equal(result._schema, SAVE_3D_SCHEMA);
+  assert.equal(result.player.hp, 42);
+  assert.deepEqual(result.collectedItems, []);
+});
+
+test('deserializeSavePayload3D — migrates v1 field aliases (checkpoint/collected/state)', () => {
+  const v1 = {
+    _schema: 'redglitch.3d.save.v1', _version: '1.0.0', engineType: 'topdown-3d',
+    player: { hp: 10 },
+    checkpoint: { id: 'cp1', position: [1, 2, 3] },
+    collected: ['coin-1'],
+    state: { doorsOpen: 2 },
+  };
+  const result = deserializeSavePayload3D({ ...v1 });
+  assert.notEqual(result, null);
+  assert.equal(result._schema, SAVE_3D_SCHEMA);
+  assert.deepEqual(result.lastCheckpoint, { id: 'cp1', position: [1, 2, 3] });
+  assert.deepEqual(result.collectedItems, ['coin-1']);
+  assert.deepEqual(result.levelState, { doorsOpen: 2 });
+});
+
+test('deserializeSavePayload3D — still rejects 2D and unknown schemas (engine mismatch checked post-migration)', () => {
+  assert.equal(deserializeSavePayload3D({ _schema: 'redglitch.2d.save.v1', engineType: 'fps-3d' }), null);
+  const v1 = { _schema: 'redglitch.3d.save.v1', engineType: 'topdown-3d', player: { hp: 1 } };
+  assert.equal(deserializeSavePayload3D({ ...v1 }, 'fps-3d'), null);
+  assert.notEqual(deserializeSavePayload3D({ ...v1 }, 'topdown-3d'), null);
+});
+
+test('migrateSavePayload — idempotent on current saves', () => {
+  const payload = serializeSavePayload3D('fps-3d', { player: { hp: 5 }, collectedItems: ['c1'] });
+  const once = migrateSavePayload({ ...payload });
+  const twice = migrateSavePayload({ ...once });
+  assert.deepEqual(twice, once);
+  assert.equal(twice._schema, SAVE_3D_SCHEMA);
 });

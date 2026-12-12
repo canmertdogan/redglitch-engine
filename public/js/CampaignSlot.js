@@ -27,7 +27,9 @@ class CampaignSlot {
             globalFlags: {},
             visitedNodes: [],
             completedNodes: [],
-            totalNodes: Object.keys(campaignData.nodes || {}).length,
+            totalNodes: Array.isArray(campaignData.nodes)
+                ? campaignData.nodes.length
+                : Object.keys(campaignData.nodes || {}).length,
             completionPercent: 0
         };
 

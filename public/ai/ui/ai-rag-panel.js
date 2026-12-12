@@ -21,6 +21,12 @@ export class RAGPanel {
         this.chunkCount = 0;
         this.currentFilter = '';
         this.results = [];
+        this.destroyed = false;
+        this._initialized = false;
+        this._domListeners = [];
+        this._filterBtns = [];
+        this._windowMoveHandler = null;
+        this._windowDownHandler = null;
 
         // DOM refs (set in init)
         this.el = {
@@ -42,40 +48,53 @@ export class RAGPanel {
     }
 
     async init() {
+        if (this.destroyed || this._initialized) return;
+        this._initialized = true;
         try {
             this._bindDOM();
+            if (!this.el.btn || !this.el.input || !this.el.panel || !this.el.results) {
+                console.warn('[RAGPanel] Required DOM nodes missing; panel stays inert.');
+                return;
+            }
 
             // Toggle button click
-            this.el.btn.addEventListener('click', () => this.toggle());
+            const onToggle = () => this.toggle();
+            this.el.btn.addEventListener('click', onToggle);
+            this._domListeners.push({ el: this.el.btn, event: 'click', handler: onToggle });
 
             // Search input: Enter to search, auto-resize
-            this.el.input.addEventListener('keydown', (e) => {
+            const onKeydown = (e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     this.search();
                 }
-            });
+            };
+            this.el.input.addEventListener('keydown', onKeydown);
+            this._domListeners.push({ el: this.el.input, event: 'keydown', handler: onKeydown });
 
             // Filter buttons
             document.querySelectorAll('.rag-filter-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
+                const onFilter = () => {
                     document.querySelectorAll('.rag-filter-btn').forEach(b => b.classList.remove('active'));
                     btn.classList.add('active');
                     this.currentFilter = btn.dataset.filter || '';
                     this.renderResults(this.results);
-                });
+                };
+                btn.addEventListener('click', onFilter);
+                this._domListeners.push({ el: btn, event: 'click', handler: onFilter });
+                this._filterBtns.push(btn);
             });
 
             // Hit-zone broadcasting to parent (so clicks pass through when closed)
             this._startHitZoneBroadcast();
 
             // Expose globally for parent bridge
-            window.RAGPanel = this;
+            if (!this.destroyed) window.RAGPanel = this;
 
             // Initialize RAG engine only if AI mode is enabled
-            if (isAIEnabled()) {
+            if (!this.destroyed && isAIEnabled()) {
                 await this._initRAG();
-            } else {
+            } else if (!this.destroyed) {
                 this._setStatus('off', 'RAG: DISABLED', 0);
                 this.el.statusDot.classList.remove('ready');
                 this.el.statusDot.classList.add('off');
@@ -109,6 +128,7 @@ export class RAGPanel {
     }
 
     async _initRAG() {
+        if (this.destroyed || this.ragEngine) return;
         this._setStatus('connecting', 'RAG: YÜKLENIYOR...', 0);
         this.el.btn.classList.remove('off');
 
@@ -225,13 +245,11 @@ export class RAGPanel {
         }
 
         // Broadcast results to parent window (studio can pick them up)
-        if (window.parent && window.parent !== window) {
-            window.parent.postMessage({
-                type: 'rag:search:results',
-                query,
-                results: this.results,
-            }, '*');
-        }
+        this._postToParent({
+            type: 'rag:search:results',
+            query,
+            results: this.results,
+        });
     }
 
     _appendResult({ text, cite, rank }) {
@@ -274,7 +292,7 @@ export class RAGPanel {
         this.el.results.scrollTop = this.el.results.scrollHeight;
 
         this.results.push({ text, cite, rank, timestamp: Date.now() });
-        if (this.results.length > 50) this.results.shift();
+        if (this.results.length > 100) this.results = this.results.slice(-100);
     }
 
     clearResults() {
@@ -306,8 +324,26 @@ export class RAGPanel {
 
     /* ---- Hit-zone broadcast (pointer-event passthrough) ----------------- */
 
+    _parentOrigin() {
+        try {
+            const origin = window.parent && window.parent !== window ? window.parent.location?.origin : '';
+            return origin && origin !== 'null' ? origin : window.location.origin;
+        } catch (_) {
+            return window.location.origin || '*';
+        }
+    }
+
+    _postToParent(message) {
+        if (this.destroyed || !window.parent || window.parent === window) return;
+        window.parent.postMessage(message, this._parentOrigin());
+    }
+
     _startHitZoneBroadcast() {
+        if (this.destroyed || this._hitZoneIntervalId) return;
+        // Skip polling when embedded at top level: there is no parent to notify.
+        if (!window.parent || window.parent === window) return;
         this._hitZoneIntervalId = setInterval(() => {
+            if (this.destroyed) return;
             const zones = [];
             const ids = ['rag-container', 'rag-search-panel', 'rag-btn'];
             ids.forEach((id) => {
@@ -320,21 +356,55 @@ export class RAGPanel {
                     }
                 }
             });
-            if (window.parent && window.parent !== window) {
-                window.parent.postMessage({ type: 'rag:hitzones', zones }, '*');
-            }
+            this._postToParent({ type: 'rag:hitzones', zones });
         }, 100);
 
-        window.addEventListener('mousemove', (e) => {
-            if (window.parent && window.parent !== window) {
-                window.parent.postMessage({ type: 'rag:mousemove', clientX: e.clientX, clientY: e.clientY }, '*');
-            }
-        });
-        window.addEventListener('mousedown', (e) => {
-            if (window.parent && window.parent !== window) {
-                window.parent.postMessage({ type: 'rag:mousemove', clientX: e.clientX, clientY: e.clientY }, '*');
-            }
-        });
+        this._windowMoveHandler = (e) => {
+            this._postToParent({ type: 'rag:mousemove', clientX: e.clientX, clientY: e.clientY });
+        };
+        window.addEventListener('mousemove', this._windowMoveHandler);
+        this._windowDownHandler = (e) => {
+            this._postToParent({ type: 'rag:mousemove', clientX: e.clientX, clientY: e.clientY });
+        };
+        window.addEventListener('mousedown', this._windowDownHandler);
+    }
+
+    /**
+     * Remove every DOM/window listener, stop hit-zone polling, and shut down
+     * the owned RAG engine (worker + vector store). Idempotent.
+     */
+    destroy() {
+        if (this.destroyed) return;
+        this.destroyed = true;
+        this.isInitialized = false;
+        this.isOpen = false;
+        this.isRagReady = false;
+
+        if (this._hitZoneIntervalId) {
+            clearInterval(this._hitZoneIntervalId);
+            this._hitZoneIntervalId = null;
+        }
+        if (this._windowMoveHandler) {
+            window.removeEventListener('mousemove', this._windowMoveHandler);
+            this._windowMoveHandler = null;
+        }
+        if (this._windowDownHandler) {
+            window.removeEventListener('mousedown', this._windowDownHandler);
+            this._windowDownHandler = null;
+        }
+        for (const { el, event, handler } of this._domListeners) {
+            try { el?.removeEventListener(event, handler); } catch (_) {}
+        }
+        this._domListeners = [];
+        this._filterBtns = [];
+
+        try { this.ragEngine?.shutdown?.(); } catch (_) {}
+        this.ragEngine = null;
+        this.results = [];
+
+        if (typeof window !== 'undefined' && window.RAGPanel === this) {
+            delete window.RAGPanel;
+        }
     }
 }
 

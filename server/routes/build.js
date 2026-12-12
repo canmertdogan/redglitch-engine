@@ -3,6 +3,7 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { hasLoopbackHost, isAllowedLoopbackOrigin } = require('../middleware/logging');
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const BUILDS_DIR = path.join(ROOT_DIR, 'builds');
@@ -13,12 +14,8 @@ const VALID_TARGETS = new Set(['electron', 'web', 'ios', 'android', 'windows', '
 // GET /api/build/stream?target=win&project=... — SSE live log stream
 router.get('/stream', async (req, res) => {
     // FINDING-01: SSE is a state-changing GET — enforce loopback Host + Origin like stateMutationGuard.
-    const rawHost = req.headers.host || '';
-    const host = rawHost.startsWith('[') ? rawHost.split(']')[0] + ']' : rawHost.split(':')[0];
-    if (host && !['localhost','127.0.0.1','[::1]'].includes(host)) return res.status(403).end('Forbidden');
-    const origin = req.headers.origin || req.headers.referer || '';
-    if (origin && origin !== 'null') {
-        try { const u = new URL(origin); if (!['localhost','127.0.0.1','[::1]'].includes(u.hostname)) return res.status(403).end('Forbidden'); } catch { return res.status(403).end('Forbidden'); }
+    if (!hasLoopbackHost(req.headers) || !isAllowedLoopbackOrigin(req.headers)) {
+        return res.status(403).end('Forbidden');
     }
     const target = req.query.target || 'electron';
     const projectName = req.query.project || 'Default Project';
@@ -64,18 +61,28 @@ router.get('/stream', async (req, res) => {
             });
 
             // FINDING-11: cap build duration so a hung child cannot orphan forever.
-            const killTimer = setTimeout(() => {
-                if (!child.killed) {
-                    send('log', { text: '[WIZARD] Build timed out after 10 minutes; terminating.\n' });
-                    child.kill('SIGTERM');
-                }
-            }, 10 * 60 * 1000);
+            // SIGTERM first, SIGKILL 5s later if it ignores the polite kill
+            // (mirrors assets3d.js blender timeout escalation).
+            let killTimer;
+            let killEscalate;
+            const armKill = () => {
+                killTimer = setTimeout(() => {
+                    if (!child.killed) {
+                        send('log', { text: '[WIZARD] Build timed out after 10 minutes; terminating.\n' });
+                        child.kill('SIGTERM');
+                        killEscalate = setTimeout(() => {
+                            if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+                        }, 5000);
+                    }
+                }, 10 * 60 * 1000);
+            };
+            armKill();
 
             child.stdout.on('data', (d) => send('log', { text: d.toString() }));
             child.stderr.on('data', (d) => send('log', { text: d.toString() }));
 
             child.on('exit', (code) => {
-                clearTimeout(killTimer);
+                clearTimeout(killTimer); clearTimeout(killEscalate);
                 const releaseDir = path.join(ROOT_DIR, 'dist', 'game', 'release');
                 const outputPath = fs.existsSync(releaseDir) ? releaseDir : path.join(ROOT_DIR, 'dist', 'game');
                 // FINDING-11: clear immediately so retry is not 409 for 300ms
@@ -85,17 +92,18 @@ router.get('/stream', async (req, res) => {
             });
 
             child.on('error', (err) => {
-                clearTimeout(killTimer);
+                clearTimeout(killTimer); clearTimeout(killEscalate);
                 buildPromise = null;
+                console.error('[Build] Failed to spawn build-game.js:', err);
                 if (!res.writableEnded) {
-                    send('error', { text: err.message });
+                    send('error', { text: 'Failed to start build process' });
                     send('done', { success: false });
                     res.end();
                 }
                 reject(err);
             });
 
-            req.on('close', () => { clearTimeout(killTimer); if (!child.killed) child.kill(); });
+            req.on('close', () => { clearTimeout(killTimer); clearTimeout(killEscalate); if (!child.killed) child.kill(); });
         });
     })();
     try {
@@ -136,12 +144,35 @@ router.post('/', async (req, res) => {
                 env: process.env
             });
 
-            const killTimer2 = setTimeout(() => { if (!child.killed) child.kill('SIGTERM'); }, 10*60*1000);
-            req.on('close', () => { if (!child.killed) child.kill(); clearTimeout(killTimer2); });
-            child.stdout.on('data', (d) => { if (logs.join('').length < 256*1024) logs.push(d.toString().slice(0, 16384)); });
-            child.stderr.on('data', (d) => { if (logs.join('').length < 256*1024) logs.push(d.toString().slice(0, 16384)); });
+            // FINDING-11 (POST half): SIGTERM → SIGKILL escalation, and a
+            // running-length log cap (the old `logs.join('')` per chunk was
+            // O(n²) and let the final chunk overshoot the 256KB tail).
+            let killTimer2;
+            let killEscalate2;
+            const armKill2 = () => {
+                killTimer2 = setTimeout(() => {
+                    if (!child.killed) {
+                        child.kill('SIGTERM');
+                        killEscalate2 = setTimeout(() => {
+                            if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+                        }, 5000);
+                    }
+                }, 10 * 60 * 1000);
+            };
+            armKill2();
+            let logLen = 0;
+            const pushLog = (d) => {
+                if (logLen >= 256 * 1024) return;
+                const chunk = d.toString().slice(0, Math.min(16384, 256 * 1024 - logLen));
+                logs.push(chunk);
+                logLen += chunk.length;
+            };
+            req.on('close', () => { if (!child.killed) child.kill(); clearTimeout(killTimer2); clearTimeout(killEscalate2); });
+            child.stdout.on('data', pushLog);
+            child.stderr.on('data', pushLog);
 
             child.on('close', (code) => {
+                clearTimeout(killTimer2); clearTimeout(killEscalate2);
                 buildPromise = null;
                 if (code === 0) {
                     resolve({ success: true, path: outputPath, log: logs.join('') });
@@ -151,6 +182,7 @@ router.post('/', async (req, res) => {
             });
 
             child.on('error', (err) => {
+                clearTimeout(killTimer2); clearTimeout(killEscalate2);
                 buildPromise = null;
                 reject(err);
             });

@@ -103,6 +103,10 @@ opencode-memory/
 *.md
 !RELEASE-*.md
 !CHANGELOG.md
+!docs/STATUS.md
+!docs/LEVEL_CONTRACT.md
+!docs/3D_CAMPAIGN_INTEGRATION.md
+!docs/archive/README.md
 
 # Project Specific & Temporary
 builds/
@@ -116,6 +120,8 @@ projects/*/
 
 # Exclude Debug and Temp Files
 *.bak
+coverage/
+**/*.corrupt-*
 /temp_*.js
 /test*.html
 /a.png
@@ -135,3 +141,8 @@ docs/tools/audit*.json
 
 # LLM training experiments (not part of redglitch-engine)
 llm/
+
+# Agent scratch (teamwork briefings/handoffs, tool state)
+.agents/
+# Lockstep per-project backups
+**/.engine-lockstep-backups/

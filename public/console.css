@@ -1,0 +1,52 @@
+/* console.css - styles extracted verbatim from console.html (CSP Wave-2 batch). */
+
+:root {
+    --bg: #05080f;
+    --accent: #ff0000;
+    --text: #cfd8dc;
+    --dim: #546e7a;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: 'VT323', monospace; font-size: 1.2rem;
+    height: 100vh; display: flex; flex-direction: column;
+    overflow: hidden;
+}
+#output {
+    flex-grow: 1; overflow-y: auto; padding: 15px;
+    display: flex; flex-direction: column; gap: 4px;
+    scrollbar-width: thin;
+}
+.line { white-space: pre-wrap; word-break: break-all; display: flex; gap: 8px; align-items: flex-start; margin-bottom: 2px; }
+.ts { color: #546e7a; font-size: 0.9em; min-width: 85px; }
+.src { color: #cfd8dc; font-weight: bold; min-width: 40px; }
+.icon { width: 20px; text-align: center; }
+.msg { flex-grow: 1; }
+
+.line.system .icon { color: #40c4ff; }
+.line.error .icon { color: #ff5252; }
+.line.success .icon { color: #69f0ae; }
+.line.warning .icon { color: #ffd740; }
+.line.input-line .icon { color: var(--accent); }
+
+.line.system .msg { color: #40c4ff; }
+.line.error .msg { color: #ff5252; }
+.line.success .msg { color: #69f0ae; }
+.line.warning .msg { color: #ffd740; }
+.line.input-line .msg { color: var(--accent); }
+.dim { color: var(--dim); }
+
+#input-area {
+    background: #000; border-top: 2px solid #1f2b42;
+    padding: 10px 15px; display: flex; align-items: center;
+}
+#prompt { color: var(--accent); margin-right: 10px; white-space: nowrap; }
+#input {
+    flex-grow: 1; background: transparent; border: none;
+    color: #fff; font-family: inherit; font-size: inherit; outline: none;
+}
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: #000; }
+::-webkit-scrollbar-thumb { background: #1f2b42; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }

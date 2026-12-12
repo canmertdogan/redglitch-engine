@@ -20,6 +20,12 @@
 
 'use strict';
 
+function _escapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 window.BlockTools = (() => {
 
     // ─── Platform physics meta ────────────────────────────────────────────────
@@ -709,15 +715,21 @@ window.BlockTools = (() => {
             el.innerHTML = '<div style="color:#445;font-size:.8rem;text-align:center;padding:8px">No prefabs saved</div>';
             return;
         }
-        el.innerHTML = names.map(n => `
+        el.innerHTML = names.map((n, idx) => `
             <div class="entity-item" style="gap:4px">
-                <span class="entity-name" style="font-size:.8rem">${n}</span>
-                <button onclick="BlockTools.stampPrefabAtOrigin('${n}')"
+                <span class="entity-name" style="font-size:.8rem">${_escapeHtml(n)}</span>
+                <button type="button" data-prefab-stamp data-prefab-index="${idx}"
                     style="background:#0e2218;border:1px solid var(--accent);color:var(--accent);cursor:pointer;padding:2px 6px;font-family:inherit;font-size:.75rem">STAMP</button>
-                <button onclick="BlockTools.deletePrefab('${n}')"
+                <button type="button" data-prefab-delete data-prefab-index="${idx}"
                     style="background:#2e0a0a;border:1px solid #883;color:#f88;cursor:pointer;padding:2px 6px;font-family:inherit;font-size:.75rem">DEL</button>
             </div>
         `).join('');
+        el.querySelectorAll('[data-prefab-stamp]').forEach((btn) => {
+            btn.addEventListener('click', () => stampPrefabAtOrigin(names[Number(btn.dataset.prefabIndex)]));
+        });
+        el.querySelectorAll('[data-prefab-delete]').forEach((btn) => {
+            btn.addEventListener('click', () => deletePrefab(names[Number(btn.dataset.prefabIndex)]));
+        });
     }
 
     /**

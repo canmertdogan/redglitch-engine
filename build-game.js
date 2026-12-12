@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync, execFileSync } = require('child_process');
 const { bakeVoxToGlb } = require('./scripts/voxel-baker');
+const { GAME_SERVER_SOURCE } = require('./scripts/game-server-template');
 
 // All engine types recognized by the build system
 const VALID_ENGINE_TYPES = new Set([
@@ -53,13 +54,21 @@ if (!VALID_ENGINE_TYPES.has(ENGINE_TYPE)) {
 }
 
 // --- HELPERS ---
+// FINDING-25 residual: never follow symlinks out of the project/public trees
+// during export. lstatSync does not resolve links, so a symlinked dir/file
+// inside a project can no longer drag arbitrary host paths into the game
+// bundle; symlinks are skipped (with a warning) instead of copied through.
 function copyRecursiveSync(src, dest) {
     if (!fs.existsSync(src)) return;
-    const stats = fs.statSync(src);
+    const stats = fs.lstatSync(src);
+    if (stats.isSymbolicLink()) {
+        console.warn(`[BUILDER] Skipping symlink (export must not follow links): ${src}`);
+        return;
+    }
     if (stats.isDirectory()) {
         if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
         fs.readdirSync(src).forEach(child => copyRecursiveSync(path.join(src, child), path.join(dest, child)));
-    } else {
+    } else if (stats.isFile()) {
         fs.copyFileSync(src, dest);
     }
 }
@@ -73,6 +82,9 @@ function findFiles(dir, ext) {
     const results = [];
     if (!fs.existsSync(dir)) return results;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        // Dirent.isSymbolicLink() is true for links (they are neither plain
+        // files nor dirs here), so symlinked trees are never descended into.
+        if (entry.isSymbolicLink()) continue;
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) results.push(...findFiles(full, ext));
         else if (entry.name.endsWith(ext)) results.push(full);
@@ -89,6 +101,7 @@ function getAllowedRootFiles(engineType) {
         'slot_selection.html', 'slot_selection.js',
         'campaign_browser.html', 'campaign_browser.js',
         'campaign_launcher.html', 'campaign_runtime.html',
+        'campaign_runtime.js', 'campaign_runtime.css',
         'index.html', 'pixel_scrollbars.css', 'transitions.css', 'theme.js',
     ];
     if (engineType === 'iso-pixel') manifest.push('iso_play.html');
@@ -124,7 +137,11 @@ try {
         if (!fs.existsSync(src)) return;
         fs.readdirSync(src).forEach(item => {
             const srcPath = path.join(src, item), destPath = path.join(dest, item);
-            const stat = fs.statSync(srcPath);
+            const stat = fs.lstatSync(srcPath);
+            if (stat.isSymbolicLink()) {
+                console.warn(`[BUILDER] Skipping symlink (export must not follow links): ${srcPath}`);
+                return;
+            }
             if (isRoot) {
                 if (stat.isDirectory() && allowedRootDirs.includes(item)) copyRecursiveSync(srcPath, destPath);
                 else if (stat.isFile() && allowedRootFiles.includes(item)) fs.copyFileSync(srcPath, destPath);
@@ -139,10 +156,24 @@ try {
         const src = path.join(PROJECT_DIR, dir);
         if (fs.existsSync(src)) copyRecursiveSync(src, path.join(GAME_PUBLIC, dir));
     });
+
+    // Campaign definitions: <project>/campaigns/<id>.json ships as
+    // public/campaigns/<id>.json (the exported server's primary lookup dir).
+    // Previously this directory was dropped from exports entirely.
+    const projectCampaigns = path.join(PROJECT_DIR, 'campaigns');
+    if (fs.existsSync(projectCampaigns)) {
+        copyRecursiveSync(projectCampaigns, path.join(GAME_PUBLIC, 'campaigns'));
+        console.log('[BUILDER] Copied project campaigns/...');
+    }
     
     // Palette files
     fs.readdirSync(PROJECT_DIR).filter(f => f.endsWith('.pal.json')).forEach(f => {
-        fs.copyFileSync(path.join(PROJECT_DIR, f), path.join(GAME_PUBLIC, f));
+        const palSrc = path.join(PROJECT_DIR, f);
+        if (fs.lstatSync(palSrc).isSymbolicLink()) {
+            console.warn(`[BUILDER] Skipping symlinked palette file: ${palSrc}`);
+            return;
+        }
+        fs.copyFileSync(palSrc, path.join(GAME_PUBLIC, f));
     });
 
     // 3c. Voxel Bake
@@ -158,49 +189,11 @@ try {
     }
 
     // 4. Runtime Server
-    const serverCode = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'); // Use project server.js as base
-    // Actually, build-game.js used to generate a simplified server. 
-    // Let's stick to the generated one for now but modularize it later.
-    const genServer = `
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const fs = require('fs');
-const app = express();
-const PORT = process.env.PORT || 3000;
-app.use(cors({ origin: ['http://localhost:3000', 'null'] }));
-app.use(express.json({ limit: '50mb' }));
-const isElectron = process.versions.hasOwnProperty('electron');
-let userDataPath = isElectron ? path.join(require('electron').app.getPath('userData'), 'SaveData') : path.join(__dirname, 'saves');
-if (!fs.existsSync(userDataPath)) fs.mkdirSync(userDataPath, { recursive: true });
-app.use(express.static(path.join(__dirname, 'public')));
-const safeName = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, '');
-app.get('/api/save/:u/:s', (req, res) => {
-    const f = path.join(userDataPath, safeName(req.params.u) + '_' + safeName(req.params.s) + '.json');
-    try {
-        const raw = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
-        let data = {};
-        if (raw) {
-            try { data = JSON.parse(raw); } catch (e) { data = {}; }
-        }
-        res.json(data);
-    } catch (e) {
-        console.error('[BuildServer] Failed to read save:', e);
-        res.status(500).json({ error: 'Failed to read save' });
-    }
-});
-app.post('/api/save/:u/:s', (req, res) => {
-    try {
-        fs.writeFileSync(path.join(userDataPath, safeName(req.params.u) + '_' + safeName(req.params.s) + '.json'), JSON.stringify(req.body));
-        res.json({ success: true });
-    } catch (e) {
-        console.error('[BuildServer] Failed to write save:', e);
-        res.status(500).json({ error: 'Failed to write save' });
-    }
-});
-app.listen(PORT, () => console.log(\`Game running on \${PORT}\`));
-    `;
-    fs.writeFileSync(path.join(DIST_DIR, 'server.js'), genServer);
+    // Campaign-parity minimal server (see scripts/game-server-template.js):
+    // implements /api/campaigns*, /api/campaign-state, /api/slots,
+    // /api/skills, /api/variables, /api/achievements, /api/cutscenes/:id
+    // file-backed under the game's data dir, plus the original /api/save.
+    fs.writeFileSync(path.join(DIST_DIR, 'server.js'), GAME_SERVER_SOURCE);
 
     // 5. Electron Entry
     const electronMain = `

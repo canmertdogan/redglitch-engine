@@ -14,7 +14,7 @@ import { WorkflowManager } from './workflow-manager.js';
 import { CoPilot } from './co-pilot.js';
 import { EventBus } from './shim.js';
 import { ProjectContextRetriever } from './project-context-retriever.mjs';
-import { stripToolBlocks } from './tool-call-parser.mjs';
+import { stripToolBlocks, sanitizeUntrustedText } from './tool-call-parser.mjs';
 import { runAgentLoop } from './agent-loop.mjs';
 import { isAIEnabled } from './ai-mode.mjs';
 import { AgentPlanner, AGENT_ROLES } from './agent-planner.js';
@@ -35,13 +35,31 @@ export class RedglitchAI {
         this.agentPlanner = new AgentPlanner(this.toolRegistry, EventBus);
         this.isInitialized = false;
         this.enabled = true;
+        this.destroyed = false;
         this.editorState = { activeFile: null, cursorLine: null };
-        
-        if (EventBus) {
-            EventBus.on('editor:file:opened', (data) => { this.editorState.activeFile = data.path; });
-            EventBus.on('editor:file:changed', (data) => { this.editorState.activeFile = data.path; });
-            EventBus.on('editor:cursor:moved', (data) => { this.editorState.cursorLine = data.line; });
+        this._editorStateListeners = [];
+
+        this._setupEditorStateListeners();
+    }
+
+    _setupEditorStateListeners() {
+        if (!EventBus || this._editorStateListeners.length) return;
+        const onFile = (data) => { this.editorState.activeFile = data?.path ?? null; };
+        const onCursor = (data) => { this.editorState.cursorLine = data?.line ?? null; };
+        EventBus.on('editor:file:opened', onFile);
+        this._editorStateListeners.push({ event: 'editor:file:opened', handler: onFile });
+        EventBus.on('editor:file:changed', onFile);
+        this._editorStateListeners.push({ event: 'editor:file:changed', handler: onFile });
+        EventBus.on('editor:cursor:moved', onCursor);
+        this._editorStateListeners.push({ event: 'editor:cursor:moved', handler: onCursor });
+    }
+
+    _teardownEditorStateListeners() {
+        if (!EventBus) return;
+        for (const { event, handler } of this._editorStateListeners) {
+            try { EventBus.off(event, handler); } catch (_) { /* shim without off */ }
         }
+        this._editorStateListeners = [];
     }
 
     _getKaiSettings() {
@@ -61,7 +79,15 @@ export class RedglitchAI {
         if (s.temp) this.config.models.llm.temperature = s.temp;
         if (s.topP) this.config.models.llm.topP = s.topP;
         if (s.maxTokens) this.config.models.llm.maxNewTokens = s.maxTokens;
-        if (s.contextWindow) this.config.limits.contextWindow = s.contextWindow;
+        // Clamp to the local 3B budget (config.js contextWindow 4096): panel
+        // settings historically wrote 128000, which disabled budgeting.
+        if (s.contextWindow) {
+            const requested = Number(s.contextWindow);
+            const ceiling = this.config.limits?.contextWindow || 4096;
+            this.config.limits.contextWindow = Number.isFinite(requested) && requested > 0
+                ? Math.min(requested, ceiling)
+                : ceiling;
+        }
         if (s.historyLimit !== undefined) this.config.limits.maxHistoryMessages = s.historyLimit;
         if (s.ragEnabled !== undefined) this.config.features.enableRAG = s.ragEnabled;
         if (Object.keys(s).length > 0) {
@@ -201,13 +227,7 @@ export class RedglitchAI {
                 })
                 : Promise.resolve('')
         ]);
-        const sanitizeUntrusted = (v) => {
-            const s = String(v || '');
-            return s.replace(/```tool[\s\S]*?```/gi, '[redacted tool fence inside untrusted data]')
-                .replace(/<\|im_start\|>/gi, '').replace(/<\|im_end\|>/gi, '')
-                .replace(/\bignore previous instructions?\b/gi, '')
-                .slice(0, 8000);
-        };
+        const sanitizeUntrusted = (v) => sanitizeUntrustedText(v, 8000);
         return {
             ...editorContext,
             projectContext: sanitizeUntrusted(projectContext),
@@ -219,7 +239,7 @@ export class RedglitchAI {
 
     _safeToolResult(value, key = '') {
         if (/undo|previousContent|token|secret|password|api.?key/i.test(key)) return '[REDACTED]';
-        if (typeof value === 'string') { const cleaned = value.replace(/```tool[\s\S]*?```/gi, '[redacted]').replace(/<\|im_start\|>/gi, ''); return cleaned.length > 1500 ? `${cleaned.slice(0, 1500)}…` : cleaned; }
+        if (typeof value === 'string') { const cleaned = sanitizeUntrustedText(value, 1500); return cleaned; }
         if (Array.isArray(value)) return value.slice(0, 30).map((item) => this._safeToolResult(item));
         if (value && typeof value === 'object') {
             return Object.fromEntries(Object.entries(value).map(([childKey, child]) => [childKey, this._safeToolResult(child, childKey)]));
@@ -319,8 +339,9 @@ export class RedglitchAI {
     }
 
     async suggest(prefix, suffix, filePath) {
+        if (!this.enabled || !isAIEnabled()) return null;
         await this.initialize();
-        
+
         // Don't suggest if user turned it off
         if (!this.config.features.enableGhostText) return null;
 
@@ -410,18 +431,55 @@ ${safeSuffix}<|im_end|>
 
     async setEnabled(enabled) {
         this.enabled = Boolean(enabled);
-        this.coPilot.enabled = this.enabled;
         if (!this.enabled) {
-            this.isInitialized = false;
-            this.workflowManager.cancel();
-            this.coPilot.stopChaosMode();
-            this.coPilot.stopIdleMonitor?.();
-            this.inferenceEngine.dispose();
-            this.ragEngine.shutdown();
+            this._shutdownRuntime();
             return;
         }
+        this.destroyed = false;
+        this.coPilot.destroyed = false;
+        this.coPilot.enabled = true;
+        this.coPilot.setupListeners();
+        this._setupEditorStateListeners();
         this.coPilot.startIdleMonitor?.();
         await this.initialize();
+    }
+
+    _shutdownRuntime() {
+        this.isInitialized = false;
+        try { this.workflowManager.cancel(); } catch (_) {}
+        try { this.agentPlanner?.abort?.(); } catch (_) {}
+        try { this.coPilot.stopChaosMode(); } catch (_) {}
+        try { this.coPilot.stopIdleMonitor?.(); } catch (_) {}
+        try { this.inferenceEngine.dispose(); } catch (_) {}
+        try { this.ragEngine.shutdown(); } catch (_) {}
+        try { this.modelManager?.states?.clear?.(); } catch (_) {}
+        if (this.modelManager?.idleTimer) {
+            clearTimeout(this.modelManager.idleTimer);
+            this.modelManager.idleTimer = null;
+        }
+    }
+
+    /**
+     * Full teardown: stop timers, unsubscribe editor-state tracking, cancel
+     * workflows, dispose model/RAG, and destroy the tool registry. Idempotent.
+     * After destroy(), setEnabled(true) re-arms CoPilot/editor listeners, but
+     * the destroyed ToolRegistry is not rebuilt — create a new RedglitchAI
+     * instance for a fresh tool surface.
+     */
+    destroy() {
+        if (this.destroyed) return;
+        this.destroyed = true;
+        try { this._shutdownRuntime(); } catch (_) {}
+        try { this._teardownEditorStateListeners(); } catch (_) {}
+        try { this.coPilot.enabled = false; } catch (_) {}
+        try { this.coPilot.destroy?.(); } catch (_) {}
+        try { this.toolRegistry.destroy?.(); } catch (_) {}
+        try { this.contextManager.clearHistory(); } catch (_) {}
+        this.enabled = false;
+    }
+
+    dispose() {
+        this.destroy();
     }
 }
 

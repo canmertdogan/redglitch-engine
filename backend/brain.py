@@ -1,6 +1,13 @@
 import os
-from llama_cpp import Llama
 import logging
+
+# Lazy heavy import (Wave-2 Slice A): llama_cpp is only needed when a model
+# is actually loaded, so `import brain` / `from main import app` work in
+# lightweight environments (backend route tests, CI) without the ML stack.
+try:
+    from llama_cpp import Llama
+except Exception:  # ImportError and friends: model load will report clearly
+    Llama = None
 
 logger = logging.getLogger("IRAB-Brain")
 
@@ -58,6 +65,10 @@ class IrabBrain:
     def load_model(self, model_path):
         self.model_path = model_path
         self.status = "LOADING"
+        if Llama is None:
+            self.status = "ERROR"
+            logger.error("llama_cpp is not installed; cannot load model. Install backend/requirements.txt in the venv.")
+            return
         try:
             self.llm = Llama(
                 model_path=model_path,

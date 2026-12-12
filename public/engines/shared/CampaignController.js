@@ -264,12 +264,17 @@ class CampaignController {
             const response = await fetch(path);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
-            this.campaignData = data.nodes || data;
-            this.campaignMetadata = data.nodes ? {
-                name: data.name || (data.metadata && data.metadata.name) || 'Unnamed Campaign',
-                description: data.description || (data.metadata && data.metadata.description) || '',
-                project: data.project || (data.metadata && data.metadata.project) || ''
-            } : {};
+            // Server already normalizes; normalize again defensively for
+            // direct-file loads (playtest/local) so both paths agree.
+            const normalized = (typeof CampaignFormat !== 'undefined' && CampaignFormat && CampaignFormat.normalizeCampaign)
+                ? CampaignFormat.normalizeCampaign(data, campaignId)
+                : data;
+            this.campaignData = normalized.nodes || normalized;
+            this.campaignMetadata = {
+                name: (normalized.metadata && normalized.metadata.name) || data.name || (data.metadata && data.metadata.name) || 'Unnamed Campaign',
+                description: (normalized.metadata && normalized.metadata.description) || data.description || (data.metadata && data.metadata.description) || '',
+                project: (normalized.metadata && normalized.metadata.project) || data.project || (data.metadata && data.metadata.project) || ''
+            };
             
             if (this.slotId) await this.loadFromSlot();
             else await this.loadCampaignState();
@@ -294,15 +299,21 @@ class CampaignController {
     }
 
     async processNode(nodeId) {
-        const node = this.campaignData.find(n => n.id === nodeId);
-        if (!node) return;
+        const node = this.campaignData?.find(n => n.id === nodeId);
+        if (!node) {
+            console.error('[CampaignController] processNode: unknown node id', nodeId);
+            return false;
+        }
         this.currentNodeId = nodeId;
-        this.completedNodes.add(nodeId);
         if (this.onNodeChange) this.onNodeChange(node);
+        // NOTE: completion is recorded when a node *finishes* (see
+        // _markCompleted), not on entry — a level node is only complete
+        // once advance() moves past it. Entry state is still persisted so
+        // resume re-enters the in-progress node.
         await this.saveCampaignState();
 
         switch (node.type) {
-            case 'start': await this.continueFlow(node); break;
+            case 'start': await this._markCompleted(nodeId); await this.continueFlow(node); break;
             case 'level': await this._handleLevelNode(node); break;
             case 'branch':
             case 'if-statement': await this._handleBranchNode(node); break;
@@ -313,7 +324,26 @@ class CampaignController {
             case 'wait': await this._handleWaitNode(node); break;
             case 'random': await this._handleRandomNode(node); break;
             case 'quest': await this._handleQuestNode(node); break;
-            default: await this.continueFlow(node); break;
+            case 'battle': await this._handleBattleNode(node); break;
+            case 'group':
+            case 'comment':
+            case 'note':
+                await this._markCompleted(nodeId);
+                await this.continueFlow(node);
+                break;
+            default:
+                console.warn(`[CampaignController] No handler for node type '${node.type}' (node ${nodeId}); skipping`);
+                await this._markCompleted(nodeId);
+                await this.continueFlow(node);
+                break;
+        }
+        return true;
+    }
+
+    async _markCompleted(nodeId) {
+        if (!this.completedNodes.has(nodeId)) {
+            this.completedNodes.add(nodeId);
+            await this.saveCampaignState();
         }
     }
 
@@ -336,14 +366,19 @@ class CampaignController {
                 if (projectName && typeof this.currentAdapter.setProject === 'function') {
                     this.currentAdapter.setProject(projectName);
                 }
-                this.currentAdapter.onLevelComplete(async (data) => {
-                    this.playerData = this.currentAdapter.getPlayerData();
-                    try {
-                        await this.advance();
-                    } catch (error) {
-                        console.error('[CampaignController] Failed to advance campaign:', error);
-                    }
-                });
+                // Register completion once per adapter instance; re-entering
+                // the same level (resume) must not stack duplicate callbacks.
+                if (this._completionRegisteredFor !== this.currentAdapter) {
+                    this._completionRegisteredFor = this.currentAdapter;
+                    this.currentAdapter.onLevelComplete(async (data) => {
+                        this.playerData = this.currentAdapter.getPlayerData();
+                        try {
+                            await this.advance();
+                        } catch (error) {
+                            console.error('[CampaignController] Failed to advance campaign:', error);
+                        }
+                    });
+                }
                 await this.currentAdapter.loadLevel(levelId, levelPath);
                 this.currentAdapter.start();
             }
@@ -398,14 +433,16 @@ class CampaignController {
             return;
         }
 
-        await new Promise((resolve) => {
+        await new Promise((resolve, reject) => {
             const script = document.createElement('script');
             const v = Date.now();
             script.src = `${src}?v=${v}`;
             script.onload = resolve;
             script.onerror = () => {
-                console.error(`[CampaignController] Failed to load ${src}`);
-                resolve();
+                // Loud failure: resolving here used to surface later as a
+                // confusing "adapter not found" far from the real 404.
+                script.remove();
+                reject(new Error(`[CampaignController] Failed to load script: ${src}`));
             };
             document.body.appendChild(script);
         });
@@ -541,6 +578,7 @@ class CampaignController {
                     await Promise.resolve(adapter.setPlayerData(transferData));
                 }
                 this.currentAdapter = adapter;
+                this._completionRegisteredFor = null;
                 this.currentEngineType = newEngineType;
                 if (this.onEngineSwitch) this.onEngineSwitch(newEngineType);
             }
@@ -551,6 +589,7 @@ class CampaignController {
 
     async advance() {
         const node = this.campaignData.find(n => n.id === this.currentNodeId);
+        if (node) await this._markCompleted(node.id);
         if (node && node.type === 'level') {
             this.unlockAchievement('LEVEL_COMPLETE', { target: node.levelId || node.id });
         }
@@ -563,8 +602,23 @@ class CampaignController {
         else if (node.type !== 'level') this._endCampaign();
     }
 
+    _resolveBranchValue(node) {
+        const key = node.condition || node.flag;
+        if (!key) return false;
+        // ConditionEvaluator expressions (e.g. "gold >= 100 && hasKey") win
+        // when the evaluator is present and the key is not a plain flag name.
+        if (typeof window !== 'undefined' && window.ConditionEvaluator && typeof key === 'string'
+            && /[\s<>=!&|+\-*/()']/.test(key)) {
+            try { return !!this.checkCondition(key); } catch (e) { /* fall through */ }
+        }
+        if (Object.prototype.hasOwnProperty.call(this.variables, key)) return this.variables[key];
+        if (Object.prototype.hasOwnProperty.call(this.globalFlags, key)) return this.globalFlags[key];
+        return false;
+    }
+
     async _handleBranchNode(node) {
-        const value = this.globalFlags[node.condition || node.flag] || false;
+        const value = this._resolveBranchValue(node);
+        await this._markCompleted(node.id);
         if (value && node.nextTrue) await this.processNode(node.nextTrue);
         else if (!value && node.nextFalse) await this.processNode(node.nextFalse);
         else await this.continueFlow(node);
@@ -597,18 +651,64 @@ class CampaignController {
         } catch (err) {
             console.error('[Campaign] Quest node failed:', err);
         }
+        await this._markCompleted(node.id);
+        await this.continueFlow(node);
+    }
+
+    async _handleBattleNode(node) {
+        const enemies = Array.isArray(node.enemies) ? node.enemies : [];
+        let spawned = 0;
+        try {
+            const engine = this.currentAdapter && (this.currentAdapter.engine || this.currentAdapter.game);
+            const spawn = engine && (engine.spawnEnemy || engine.spawnEnemies || engine.spawnEntity);
+            if (spawn && enemies.length) {
+                for (const enemyId of enemies) {
+                    const res = spawn.call(engine, enemyId);
+                    if (res !== false) spawned++;
+                }
+            } else if (enemies.length) {
+                console.warn(`[Campaign] Battle node ${node.id}: active adapter has no spawn API; ${enemies.length} enemies not spawned (level must pre-place them)`, enemies);
+                spawned = enemies.length; // level-authored battles: treat as satisfied
+            }
+        } catch (err) {
+            console.error('[Campaign] Battle node failed:', err);
+        }
+        console.log(`[Campaign] Battle node ${node.id}: ${spawned}/${enemies.length} enemies ready`);
+        await this._markCompleted(node.id);
         await this.continueFlow(node);
     }
 
     async _handleRewardNode(node) {
-        if (node.itemId) this.inventorySystem.addItem({ id: node.itemId });
-        if (node.gold && this.playerData) this.playerData.gold = (this.playerData.gold || 0) + node.gold;
+        if (node.itemId) {
+            const qty = Math.max(1, Math.floor(Number(node.quantity) || 1));
+            // Hydrate from ItemDefinitions when available so stackable/rarity
+            // metadata is right; fall back to a bare {id} otherwise.
+            let def = { id: node.itemId };
+            try {
+                const reg = (typeof window !== 'undefined' && window.ItemDefinitions) || null;
+                const found = reg && typeof reg.getItem === 'function' ? reg.getItem(node.itemId) : null;
+                if (found) def = { ...found };
+            } catch (e) { /* bare def is fine */ }
+            this.inventorySystem.addItem(def, qty);
+        }
+        if (node.gold) {
+            if (!this.playerData || typeof this.playerData !== 'object') this.playerData = {};
+            this.playerData.gold = (this.playerData.gold || 0) + Number(node.gold);
+        }
+        await this._markCompleted(node.id);
         await this.continueFlow(node);
     }
 
     async _handleVariableNode(node) {
         const flag = node.flag || node.variable;
-        this.globalFlags[flag] = (node.value === 'true' || node.value === true);
+        const value = (typeof CampaignFormat !== 'undefined' && CampaignFormat && CampaignFormat.coerceVariableValue)
+            ? CampaignFormat.coerceVariableValue(node.value)
+            : (node.value === 'true' || node.value === true);
+        // Single store: variables. globalFlags mirrors booleans for legacy
+        // readers (branch resolution checks variables first).
+        this.variables[flag] = value;
+        if (typeof value === 'boolean') this.globalFlags[flag] = value;
+        await this._markCompleted(node.id);
         await this.continueFlow(node);
     }
 
@@ -674,7 +774,7 @@ class CampaignController {
     async saveCampaignState() {
         if (!this.username) return;
         if (this.slotId) return await this.saveToSlot();
-        const state = { campaignId: this.campaignId, currentNodeId: this.currentNodeId, completedNodes: Array.from(this.completedNodes), globalFlags: this.globalFlags, playerData: this.playerData };
+        const state = { campaignId: this.campaignId, currentNodeId: this.currentNodeId, completedNodes: Array.from(this.completedNodes), globalFlags: this.globalFlags, variables: this.variables, playerData: this.playerData };
         try {
             await fetch(`/api/campaign-state/${this.username}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
         } catch (e) {}
@@ -691,6 +791,12 @@ class CampaignController {
                     this.currentNodeId = state.currentNodeId;
                     this.completedNodes = new Set(state.completedNodes || []);
                     this.globalFlags = state.globalFlags || {};
+                    if (state.variables && typeof state.variables === 'object') {
+                        for (const k of Object.keys(state.variables)) {
+                            if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+                            this.variables[k] = state.variables[k];
+                        }
+                    }
                     this.playerData = state.playerData;
                 }
             }
@@ -704,6 +810,7 @@ class CampaignController {
         slot.campaign.currentNode = this.currentNodeId;
         slot.campaign.completedNodes = Array.from(this.completedNodes);
         slot.campaign.globalFlags = this.globalFlags;
+        slot.campaign.variables = this.variables;
         slot.player.stats = this.playerData;
         if (this.inventorySystem) {
             slot.player.inventoryData = { items: this.inventorySystem.serialize(), hotbar: this.inventorySystem.hotbarSlots };
@@ -720,6 +827,12 @@ class CampaignController {
         this.currentNodeId = slot.campaign.currentNode;
         this.completedNodes = new Set(slot.campaign.completedNodes || []);
         this.globalFlags = slot.campaign.globalFlags || {};
+        if (slot.campaign.variables && typeof slot.campaign.variables === 'object') {
+            for (const k of Object.keys(slot.campaign.variables)) {
+                if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+                this.variables[k] = slot.campaign.variables[k];
+            }
+        }
         this.playerData = slot.player.stats;
         if (slot.player.inventoryData && this.inventorySystem) {
             if (slot.player.inventoryData.items) this.inventorySystem.deserialize(slot.player.inventoryData.items);

@@ -4,1317 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws: http:; img-src 'self' data: blob:;">
     <title>REDGLITCH GAME STUDIO</title>
     <link href="fonts/fonts.css" rel="stylesheet">
     <link rel="stylesheet" href="lib/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="pixel_scrollbars.css">
-    <style>
-        :root {
-            --bg-deep: #050508;
-            --bg-main: rgba(12, 12, 20, 0.94);
-            --bg-ui: rgba(20, 18, 30, 0.96);
-            --bg-card: rgba(12, 12, 20, 0.92);
-            --bg-card-hover: rgba(20, 18, 30, 0.98);
-            --accent: #ff1e27;
-            --accent-cyan: #ff1e27;
-            --accent-glow: rgba(255, 30, 39, 0.35);
-            --accent-soft: rgba(255, 30, 39, 0.1);
-            --text: #e0e0e0;
-            --text-muted: #777;
-            --text-dim: #444;
-            --border: rgba(255, 255, 255, 0.05);
-            --border-accent: rgba(255, 30, 39, 0.15);
-            --edge-border: 1px solid rgba(255, 255, 255, 0.08);
-            --glass-blur: none;
-            --font-pixel: 'VT323', monospace;
-            --danger: #e74c3c;
-            --green: #2ecc71;
-        }
-
-        * {
-            box-sizing: border-box;
-            
-            cursor: default;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: var(--bg-deep);
-            color: var(--text);
-            font-family: var(--font-pixel);
-            font-size: 20px;
-            height: 100vh;
-            overflow: hidden;
-            display: grid;
-            grid-template-columns: 220px 1fr;
-            grid-template-rows: 44px 1fr;
-            grid-template-areas:
-                "titlebar titlebar"
-                "sidebar content";
-            position: relative;
-        }
-
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            z-index: 0;
-            background:
-                linear-gradient(rgba(255, 30, 39, 0.025) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 30, 39, 0.025) 1px, transparent 1px);
-            background-size: 60px 60px;
-            pointer-events: none;
-        }
-
-        body::after {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 50vh;
-            z-index: 0;
-            background: radial-gradient(ellipse at 50% 0%, rgba(255, 30, 39, 0.06) 0%, transparent 70%);
-            pointer-events: none;
-        }
-
-        /* --- TITLEBAR --- */
-        .top-bar {
-            grid-area: titlebar;
-            height: 44px;
-            background: linear-gradient(180deg, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.5));
-            backdrop-filter: var(--glass-blur);
-            -webkit-backdrop-filter: var(--glass-blur);
-            border-bottom: 1px solid var(--border);
-            display: grid;
-            grid-template-columns: auto minmax(0, 1fr) auto;
-            align-items: center;
-            gap: 12px;
-            padding: 0 12px;
-            z-index: 1;
-            -webkit-app-region: drag;
-            position: relative;
-            overflow: visible;
-            isolation: isolate;
-        }
-
-        .top-bar::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background:
-                radial-gradient(circle at left center, rgba(255, 30, 39, 0.11), transparent 34%),
-                linear-gradient(90deg, rgba(255, 30, 39, 0.08), transparent 18%, transparent 82%, rgba(255, 30, 39, 0.04));
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        .top-bar::after {
-            content: '';
-            position: absolute;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(255, 30, 39, 0.6), transparent);
-            opacity: 0.8;
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        .title-group,
-        .titlebar-actions {
-            position: relative;
-            z-index: 1;
-        }
-
-        .title-group {
-            display: flex;
-            align-items: center;
-            height: 100%;
-            flex-shrink: 0;
-            min-width: 0;
-        }
-
-        .app-icon {
-            width: auto;
-            max-width: 100%;
-            padding: 0 14px 0 12px;
-            gap: 12px;
-            height: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.8rem;
-            background: rgba(0, 0, 0, 0.25);
-            color: var(--accent);
-            border-right: 1px solid rgba(255, 255, 255, 0.06);
-            font-family: var(--font-pixel);
-            text-shadow: 0 0 20px var(--accent-glow);
-            min-width: 0;
-            overflow: hidden;
-        }
-
-        .app-icon-mark {
-            width: 32px;
-            height: 32px;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid var(--border);
-            background: rgba(0, 0, 0, 0.35);
-            color: var(--accent);
-            box-shadow: 0 0 20px rgba(255, 30, 39, 0.08);
-            overflow: hidden;
-        }
-
-        .app-icon-mark img {
-            width: 18px;
-            height: 18px;
-            display: block;
-            image-rendering: pixelated;
-            object-fit: contain;
-        }
-
-        .app-icon-copy {
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            line-height: 1;
-        }
-
-        .brand-line {
-            display: flex;
-            align-items: baseline;
-            gap: 3px;
-            white-space: nowrap;
-            font-size: 18px;
-            letter-spacing: 2px;
-        }
-
-        .brand-red {
-            color: var(--accent);
-            font-family: var(--font-pixel);
-            font-size: 18px;
-        }
-
-        .brand-glitch {
-            color: #ffffff;
-            font-family: var(--font-pixel);
-            font-size: 18px;
-            position: relative;
-            display: inline-block;
-        }
-
-        .brand-glitch::before,
-        .brand-glitch::after {
-            content: 'GLITCH';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: transparent;
-            opacity: 0.8;
-            z-index: -1;
-        }
-
-        .brand-glitch::before {
-            left: 2px;
-            text-shadow: -1px 0 var(--accent);
-            animation: top-glitch-anim 2s infinite linear alternate-reverse;
-        }
-
-        .brand-glitch::after {
-            left: -2px;
-            text-shadow: -1px 0 var(--accent-cyan);
-            animation: top-glitch-anim 3s infinite linear alternate-reverse;
-        }
-
-        @keyframes top-glitch-anim {
-            0% { clip-path: inset(20% 0 80% 0); transform: translate(-1px, 1px); }
-            20% { clip-path: inset(60% 0 10% 0); transform: translate(1px, -1px); }
-            40% { clip-path: inset(40% 0 50% 0); transform: translate(-1px, -1px); }
-            60% { clip-path: inset(80% 0 5% 0); transform: translate(1px, 1px); }
-            80% { clip-path: inset(10% 0 70% 0); transform: translate(-1px, 0); }
-            100% { clip-path: inset(30% 0 40% 0); transform: translate(1px, 0); }
-        }
-
-        .brand-tag {
-            font-size: 10px;
-            color: var(--text-muted);
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            margin-top: 3px;
-        }
-
-        .app-caption {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 3px;
-            white-space: nowrap;
-            pointer-events: none;
-            z-index: 1;
-            min-width: 0;
-            justify-self: center;
-            text-align: center;
-        }
-
-        .caption-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 12px;
-            background: rgba(0, 0, 0, 0.28);
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            color: var(--text);
-            font-size: 12px;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-            max-width: 100%;
-            overflow: hidden;
-        }
-
-        .caption-chip i {
-            color: var(--accent);
-            flex-shrink: 0;
-        }
-
-        .caption-chip span {
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .titlebar-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 0;
-            justify-self: end;
-            min-width: 0;
-        }
-
-        .sys-stats {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            height: 34px;
-            padding: 4px;
-            background: rgba(0, 0, 0, 0.18);
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            -webkit-app-region: no-drag;
-        }
-
-        .stat-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 0 12px;
-            height: 26px;
-            color: var(--text-muted);
-            font-size: 13px;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-
-        #status-indicator {
-            cursor: pointer;
-            display: none;
-            pointer-events: auto !important;
-            z-index: 950;
-        }
-
-        #status-indicator.error {
-            display: flex;
-            color: var(--accent);
-            background: var(--accent-soft);
-            border: 1px solid var(--border-accent);
-        }
-
-        #clock {
-            color: var(--accent);
-        }
-
-        .window-controls {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            height: 100%;
-            -webkit-app-region: no-drag;
-            z-index: 2;
-            padding: 0 0 0 8px;
-            margin-left: 2px;
-            border-left: 1px solid var(--border);
-            background: rgba(0, 0, 0, 0.16);
-            border-radius: 999px;
-        }
-
-        .win-btn {
-            width: 32px;
-            height: 28px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-dim);
-            cursor: pointer;
-            font-size: 13px;
-            transition: all 0.25s ease;
-            border: 1px solid transparent;
-            border-radius: 999px;
-        }
-
-        .win-btn:hover {
-            background: var(--accent-soft);
-            color: var(--accent);
-            border-color: var(--border-accent);
-        }
-
-        .win-btn.close:hover {
-            background: #e81123;
-            color: #fff;
-            border-color: #e81123;
-        }
-
-        /* --- QUICK ACCESS TOOLBAR --- */
-        #quick-toolbar {
-            grid-area: toolbar;
-            height: 38px;
-            background: rgba(0, 0, 0, 0.45);
-            backdrop-filter: var(--glass-blur);
-            -webkit-backdrop-filter: var(--glass-blur);
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            padding: 0 8px;
-            gap: 2px;
-            z-index: 1;
-            overflow-x: auto;
-        }
-
-        .toolbar-group {
-            display: flex;
-            align-items: center;
-            gap: 2px;
-            padding: 0 4px;
-            border-right: 1px solid rgba(255, 255, 255, 0.06);
-            margin-right: 2px;
-        }
-
-        .toolbar-group:last-child {
-            border-right: none;
-        }
-
-        .tool-btn {
-            background: transparent;
-            border: 1px solid transparent;
-            color: var(--text-dim);
-            width: 30px;
-            height: 28px;
-            cursor: pointer;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 14px;
-            border-radius: 0;
-            transition: all 0.25s ease;
-            padding: 0;
-        }
-
-        .tool-btn:hover {
-            background: var(--accent-soft);
-            color: var(--accent);
-            border-color: var(--border-accent);
-            box-shadow: 0 0 15px rgba(255, 30, 39, 0.08);
-        }
-
-        .tool-btn:active,
-        .tool-btn.active {
-            background: rgba(255, 30, 39, 0.15);
-            color: #fff;
-            border-color: var(--accent);
-            transform: translateY(1px);
-            box-shadow: 0 0 20px var(--accent-glow);
-        }
-
-        .tool-btn.primary {
-            color: var(--accent);
-        }
-
-        .tool-btn.primary:hover {
-            background: var(--accent-soft);
-            border-color: var(--border-accent);
-            color: #fff;
-        }
-
-        /* --- SIDEBAR --- */
-        .sidebar {
-            grid-area: sidebar;
-            background: var(--bg-card);
-            backdrop-filter: var(--glass-blur);
-            -webkit-backdrop-filter: var(--glass-blur);
-            border-right: var(--edge-border);
-            display: flex;
-            flex-direction: column;
-            padding: 0;
-            z-index: 1;
-            overflow: hidden;
-        }
-
-        .sidebar-brand {
-            padding: 16px 14px 14px;
-            border-bottom: 1px solid var(--border);
-            background: rgba(0, 0, 0, 0.25);
-        }
-
-        .sidebar-brand-row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .sidebar-brand-icon {
-            width: 42px;
-            height: 42px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid var(--border);
-            background: rgba(0, 0, 0, 0.35);
-            color: var(--accent);
-            box-shadow: 0 0 20px rgba(255, 30, 39, 0.08);
-            flex-shrink: 0;
-        }
-
-        .sidebar-brand-copy {
-            min-width: 0;
-        }
-
-        .sidebar-kicker {
-            font-size: 10px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 4px;
-            margin-bottom: 2px;
-        }
-
-        .sidebar-title {
-            font-size: 24px;
-            line-height: 1;
-            color: #fff;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-        }
-
-        .sidebar-subtitle {
-            margin-top: 4px;
-            font-size: 11px;
-            color: var(--accent);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-
-        .sidebar-quick {
-            padding: 12px 12px 10px;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .sidebar-quick-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 8px;
-        }
-
-        .sidebar-action {
-            appearance: none;
-            background: rgba(0, 0, 0, 0.35);
-            border: 1px solid var(--border);
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 10px 10px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            font-size: 12px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            font-family: var(--font-pixel);
-        }
-
-        .sidebar-action:hover {
-            background: var(--accent-soft);
-            color: #fff;
-            border-color: var(--border-accent);
-            box-shadow: 0 0 15px rgba(255, 30, 39, 0.08);
-        }
-
-        .sidebar-action.primary {
-            color: var(--accent);
-            border-color: var(--border-accent);
-        }
-
-        .sidebar-nav {
-            flex: 1;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            padding: 10px 8px 12px;
-        }
-
-        .nav-group {
-            margin-bottom: 10px;
-        }
-
-        .nav-group-label {
-            padding: 8px 8px 10px;
-            font-size: 11px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            font-weight: bold;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .nav-btn {
-            padding: 11px 12px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 14px;
-            color: #888;
-            transition: all 0.25s ease;
-            border: 1px solid transparent;
-            background: rgba(0, 0, 0, 0.25);
-            border-left: 3px solid transparent;
-            margin: 0 4px 6px;
-            border-radius: 2px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-        }
-
-        .nav-main {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            min-width: 0;
-        }
-
-        .nav-main span {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .nav-hint {
-            font-size: 10px;
-            color: var(--text-dim);
-            letter-spacing: 2px;
-            white-space: nowrap;
-        }
-
-        .nav-btn:hover {
-            background: var(--bg-card-hover);
-            color: #ccc;
-            border-color: rgba(255, 30, 39, 0.2);
-            border-left-color: rgba(255, 30, 39, 0.5);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-        }
-
-        .nav-btn.active {
-            background: var(--accent-soft);
-            color: var(--accent);
-            border-left-color: var(--accent);
-            border-color: var(--border-accent);
-            font-weight: bold;
-            box-shadow: 0 0 20px rgba(255, 30, 39, 0.08);
-        }
-
-        .nav-btn i {
-            width: 16px;
-            text-align: center;
-            font-size: 13px;
-        }
-
-        .nav-btn.active .nav-hint,
-        .nav-btn:hover .nav-hint {
-            color: var(--accent);
-        }
-
-        .nav-btn.launch {
-            color: var(--accent);
-            background: rgba(255, 30, 39, 0.06);
-            border-left-color: var(--accent);
-        }
-
-        .nav-btn.launch:hover {
-            background: rgba(255, 30, 39, 0.12);
-            color: #fff;
-        }
-
-        .sidebar-footer {
-            margin-top: auto;
-            padding: 12px 14px;
-            font-size: 11px;
-            color: var(--text-muted);
-            text-align: left;
-            border-top: 1px solid var(--border);
-            background: rgba(0, 0, 0, 0.25);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            line-height: 1.4;
-        }
-
-        .sidebar-footer strong {
-            display: block;
-            color: #fff;
-            letter-spacing: 3px;
-            margin-top: 4px;
-        }
-
-        /* --- CONTENT AREA --- */
-        .main-content {
-            grid-area: content;
-            padding: 20px;
-            overflow-y: auto;
-            position: relative;
-            background: rgba(5, 5, 8, 0.35);
-            z-index: 1;
-        }
-
-        .view-section {
-            display: none;
-            animation: fadeIn 0.1s ease-out;
-        }
-
-        .view-section.active {
-            display: block;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-            }
-
-            to {
-                opacity: 1;
-            }
-        }
-
-        h1 {
-            margin-top: 0;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 8px;
-            color: #fff;
-            font-weight: normal;
-            font-size: 24px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-family: var(--font-pixel);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .projects-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            gap: 16px;
-            margin-top: 15px;
-        }
-
-        .project-card {
-            background: var(--bg-card);
-            border: var(--edge-border);
-            padding: 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
-            min-height: 180px;
-        }
-
-        .project-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, var(--accent), transparent);
-            opacity: 0;
-            transition: opacity 0.25s ease;
-        }
-
-        .project-card:hover {
-            border-color: rgba(255, 30, 39, 0.2);
-            background: var(--bg-card-hover);
-            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4), 0 0 30px rgba(255, 30, 39, 0.05);
-            transform: translateY(-2px);
-        }
-
-        .project-card:hover::before {
-            opacity: 1;
-        }
-
-        .project-card:active {
-            transform: translateY(1px);
-        }
-
-        .p-icon {
-            font-size: 32px;
-            color: #666;
-            margin-bottom: 5px;
-        }
-
-        .project-card:hover .p-icon {
-            color: var(--accent);
-        }
-
-        .p-title {
-            font-size: 18px;
-            color: #fff;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .p-path {
-            font-size: 12px;
-            color: var(--text-muted);
-            word-break: break-all;
-            font-family: monospace;
-        }
-
-        .p-meta {
-            margin-top: auto;
-            padding-top: 10px;
-            display: flex;
-            justify-content: space-between;
-            font-size: 12px;
-            color: #666;
-            border-top: 1px solid var(--border);
-        }
-
-        .beta-panel {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
-            gap: 16px;
-            align-items: center;
-            padding: 16px;
-            background: rgba(255, 30, 39, 0.06);
-            border: 1px solid var(--border-accent);
-            margin: 0 0 16px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
-        }
-
-        .beta-panel-title {
-            color: #fff;
-            font-size: 20px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            margin-bottom: 4px;
-        }
-
-        .beta-panel-copy {
-            color: var(--text-muted);
-            font-size: 14px;
-            letter-spacing: 1px;
-            line-height: 1.4;
-        }
-
-        .beta-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            width: fit-content;
-            padding: 3px 8px;
-            color: var(--accent);
-            border: 1px solid var(--border-accent);
-            background: var(--accent-soft);
-            font-size: 11px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
-        .btn-action {
-            background: transparent;
-            color: var(--accent);
-            border: 1px solid var(--border-accent);
-            padding: 5px 12px;
-            font-family: inherit;
-            font-size: 14px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.25s ease;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .btn-action:hover {
-            background: var(--accent-soft);
-            color: #fff;
-            border-color: var(--accent);
-            box-shadow: 0 0 20px var(--accent-glow);
-        }
-
-        /* --- LOG MODAL --- */
-        #log-modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.8);
-            z-index: 900;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            backface-visibility: hidden;
-            transform: translateZ(0);
-        }
-
-        #log-modal.active {
-            display: flex;
-            animation: fadeIn 0.2s;
-        }
-
-        .log-box {
-            width: 800px;
-            height: 500px;
-            background: var(--bg-card);
-            border: var(--edge-border);
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4);
-        }
-
-        .log-header {
-            padding: 15px;
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(0, 0, 0, 0.35);
-        }
-
-        .log-content {
-            flex-grow: 1;
-            overflow-y: auto;
-            padding: 10px;
-            font-family: 'Consolas', monospace;
-            font-size: 16px;
-            background: rgba(5, 5, 8, 0.85);
-        }
-
-        .log-entry {
-            padding: 4px 8px;
-            border-bottom: 1px solid #222;
-            display: flex;
-            gap: 10px;
-        }
-
-        #status-indicator {
-            cursor: pointer;
-            display: none;
-            align-items: center;
-            gap: 5px;
-            padding: 2px 8px;
-            border-radius: 0;
-            font-weight: bold;
-            pointer-events: auto !important;
-            z-index: 950;
-        }
-
-        #status-indicator.error {
-            display: flex;
-            color: #e74c3c;
-            background: rgba(231, 76, 60, 0.1);
-            border: 1px solid #e74c3c;
-        }
-
-        #toast-container {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            z-index: 800;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .toast {
-            background: var(--bg-card);
-            border: 1px solid var(--border-accent);
-            border-left: 3px solid var(--accent);
-            padding: 15px 20px;
-            color: #fff;
-            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4);
-            animation: slideUp 0.3s ease-out;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
-        @keyframes slideUp {
-            from {
-                transform: translateY(20px);
-                opacity: 0;
-            }
-
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
-        }
-
-        /* --- PROJECT WIZARD --- */
-        .wizard-container {
-            max-width: 700px;
-            margin: 20px auto;
-            background: var(--bg-card);
-            border: var(--edge-border);
-            padding: 30px;
-            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
-        }
-
-        .wizard-steps {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 40px;
-            position: relative;
-        }
-
-        .wizard-steps::before {
-            content: '';
-            position: absolute;
-            top: 15px;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background: var(--border);
-            z-index: 0;
-        }
-
-        .wizard-step {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            position: relative;
-            z-index: 1;
-        }
-
-        .wizard-step-circle {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            background: rgba(0, 0, 0, 0.35);
-            color: #666;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            font-size: 14px;
-            transition: all 0.2s;
-            border: 1px solid var(--border);
-        }
-
-        .wizard-step.active .wizard-step-circle {
-            background: var(--accent);
-            color: #000;
-            box-shadow: 0 0 15px var(--accent-glow);
-        }
-
-        .wizard-step.completed .wizard-step-circle {
-            background: #2ecc71;
-            color: #fff;
-        }
-
-        .wizard-step-label {
-            font-size: 12px;
-            color: #666;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .wizard-step.active .wizard-step-label {
-            color: var(--accent);
-        }
-
-        .wizard-content {
-            min-height: 300px;
-            margin-bottom: 30px;
-        }
-
-        .wizard-content>div {
-            display: none;
-        }
-
-        .wizard-content>div.active {
-            display: block;
-            animation: fadeIn 0.3s;
-        }
-
-        .engine-selection {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 15px;
-        }
-
-        .engine-selection.six-col {
-            grid-template-columns: repeat(3, 1fr);
-        }
-
-        .engine-card {
-            background: rgba(0, 0, 0, 0.35);
-            border: var(--edge-border);
-            padding: 20px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            text-align: center;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .engine-card:hover {
-            border-color: rgba(255, 30, 39, 0.2);
-            background: var(--accent-soft);
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
-            transform: translateY(-2px);
-        }
-
-        .engine-card.selected {
-            border-color: var(--accent);
-            background: rgba(255, 30, 39, 0.1);
-            box-shadow: 0 0 20px var(--accent-glow);
-        }
-
-        .engine-card i {
-            font-size: 48px;
-            color: #666;
-            margin-bottom: 15px;
-            display: block;
-        }
-
-        .engine-card.selected i {
-            color: var(--accent);
-        }
-
-        .engine-card-badge {
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            font-size: 9px;
-            font-weight: bold;
-            padding: 2px 6px;
-            border-radius: 3px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .badge-2d {
-            background: #1a3a1a;
-            color: #44dd88;
-            border: 1px solid #2a5a2a;
-        }
-
-        .badge-3d {
-            background: #1a1a3a;
-            color: #4488ff;
-            border: 1px solid #2a2a5a;
-        }
-
-        .quality-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 10px;
-            margin-top: 10px;
-        }
-
-        .quality-card {
-            background: rgba(0, 0, 0, 0.35);
-            border: var(--edge-border);
-            padding: 12px 8px;
-            cursor: pointer;
-            text-align: center;
-            transition: all 0.25s ease;
-            border-radius: 0;
-        }
-
-        .quality-card:hover {
-            border-color: rgba(255, 30, 39, 0.2);
-            background: var(--accent-soft);
-        }
-
-        .quality-card.selected {
-            border-color: var(--accent);
-            background: rgba(255, 30, 39, 0.1);
-        }
-
-        .quality-card-title {
-            font-size: 13px;
-            color: #fff;
-            font-weight: bold;
-        }
-
-        .quality-card-desc {
-            font-size: 11px;
-            color: #666;
-            margin-top: 4px;
-            line-height: 1.3;
-        }
-
-        .engine-card-title {
-            font-size: 20px;
-            color: #fff;
-            margin-bottom: 8px;
-        }
-
-        .engine-card-desc {
-            font-size: 14px;
-            color: #888;
-            line-height: 1.4;
-        }
-
-        .template-selection {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 15px;
-        }
-
-        .template-card {
-            background: rgba(0, 0, 0, 0.35);
-            border: var(--edge-border);
-            padding: 20px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-        }
-
-        .template-card:hover {
-            border-color: rgba(255, 30, 39, 0.2);
-            background: var(--accent-soft);
-        }
-
-        .template-card.selected {
-            border-color: var(--accent);
-            background: rgba(255, 30, 39, 0.1);
-        }
-
-        .wizard-actions {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        /* --- PROJECT CARD ACTIONS --- */
-        .project-actions {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            display: none;
-            gap: 5px;
-        }
-
-        .project-card:hover .project-actions {
-            display: flex;
-        }
-
-        .project-action-btn {
-            width: 30px;
-            height: 30px;
-            background: rgba(0, 0, 0, 0.45);
-            border: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            color: var(--text-muted);
-        }
-
-        .project-action-btn:hover {
-            background: var(--accent-soft);
-            color: #000;
-            border-color: var(--accent);
-        }
-
-        .project-action-btn.danger:hover {
-            background: var(--danger);
-            border-color: var(--danger);
-            color: #fff;
-        }
-
-        /* --- CONFIRMATION MODAL --- */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.8);
-            z-index: 850;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            backface-visibility: hidden;
-            transform: translateZ(0);
-        }
-
-        .modal-overlay.active {
-            display: flex;
-            animation: fadeIn 0.2s;
-        }
-
-        .modal-box {
-            background: #0a0e14;
-            border: 2px solid #1f2b42;
-            padding: 30px;
-            max-width: 500px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
-        }
-
-        .modal-title {
-            font-size: 24px;
-            color: #fff;
-            margin-bottom: 15px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .modal-content {
-            color: #ccc;
-            line-height: 1.6;
-            margin-bottom: 25px;
-        }
-
-        .modal-actions {
-            display: flex;
-            gap: 10px;
-            justify-content: flex-end;
-        }
-    </style>
+    <link rel="stylesheet" href="dashboard.css">
 </head>
 
 <body>
@@ -1343,16 +38,16 @@
 
         <div class="titlebar-actions">
             <div class="sys-stats">
-                <div class="stat-item" id="status-indicator" onclick="LogManager.show()">
+                <div class="stat-item" id="status-indicator" data-csp-event="onclick" data-action="call:LogManager.show">
                     <i class="fas fa-exclamation-circle"></i> <span id="status-text">0</span>
                 </div>
                 <div class="stat-item" id="clock">00:00</div>
             </div>
             <div class="window-controls">
-                <div class="win-btn" onclick="if(window.electronAPI) window.electronAPI.minimize()"><i
+                <div class="win-btn" data-csp-event="onclick" data-action="call:electronMinimizeSafe"><i
                         class="fas fa-minus"></i></div>
-                <div class="win-btn" onclick="if(window.electronAPI) window.electronAPI.maximize()"><i class="fas fa-square"></i></div>
-                <div class="win-btn close" onclick="if(window.electronAPI) window.electronAPI.close()"><i
+                <div class="win-btn" data-csp-event="onclick" data-action="call:electronMaximizeSafe"><i class="fas fa-square"></i></div>
+                <div class="win-btn close" data-csp-event="onclick" data-action="call:electronCloseSafe"><i
                         class="fas fa-times"></i></div>
             </div>
         </div>
@@ -1373,25 +68,25 @@
 
         <div class="sidebar-quick">
             <div class="sidebar-quick-grid">
-                <button class="sidebar-action" onclick="View.show('projects')"><i class="fas fa-sync"></i> Refresh</button>
-                <button class="sidebar-action" onclick="View.show('create')"><i class="fas fa-plus"></i> New</button>
-                <button class="sidebar-action primary" onclick="launchBetaProject()"><i class="fas fa-rocket"></i> Beta</button>
-                <button class="sidebar-action" onclick="LogManager.show()"><i class="fas fa-terminal"></i> Logs</button>
+                <button class="sidebar-action" data-csp-event="onclick" data-action="call:View.show|args" data-args="["projects"]"><i class="fas fa-sync"></i> Refresh</button>
+                <button class="sidebar-action" data-csp-event="onclick" data-action="call:View.show|args" data-args="["create"]"><i class="fas fa-plus"></i> New</button>
+                <button class="sidebar-action primary" data-csp-event="onclick" data-action="call:launchBetaProject"><i class="fas fa-rocket"></i> Beta</button>
+                <button class="sidebar-action" data-csp-event="onclick" data-action="call:LogManager.show"><i class="fas fa-terminal"></i> Logs</button>
             </div>
         </div>
 
         <nav class="sidebar-nav">
             <div class="nav-group">
                 <div class="nav-group-label">Workspace</div>
-                <div class="nav-btn active" onclick="View.show('projects')">
+                <div class="nav-btn active" data-csp-event="onclick" data-action="call:View.show|args" data-args="["projects"]">
                     <div class="nav-main"><i class="fas fa-th-large"></i><span>My Projects</span></div>
                     <span class="nav-hint">browse</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('create')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["create"]">
                     <div class="nav-main"><i class="fas fa-plus-square"></i><span>New Project</span></div>
                     <span class="nav-hint">create</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('templates')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["templates"]">
                     <div class="nav-main"><i class="fas fa-layer-group"></i><span>Templates</span></div>
                     <span class="nav-hint">start</span>
                 </div>
@@ -1399,15 +94,15 @@
 
             <div class="nav-group">
                 <div class="nav-group-label">Studio</div>
-                <div class="nav-btn launch" id="btn-launch-studio" onclick="window.location.href='tools.html'">
+                <div class="nav-btn launch" id="btn-launch-studio" data-csp-event="onclick" data-action="call:goTools">
                     <div class="nav-main"><i class="fas fa-rocket"></i><span>Open Studio</span></div>
                     <span class="nav-hint">launch</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('assets')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["assets"]">
                     <div class="nav-main"><i class="fas fa-images"></i><span>Asset Library</span></div>
                     <span class="nav-hint">media</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('marketplace')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["marketplace"]">
                     <div class="nav-main"><i class="fas fa-store"></i><span>Marketplace</span></div>
                     <span class="nav-hint">shop</span>
                 </div>
@@ -1415,15 +110,15 @@
 
             <div class="nav-group">
                 <div class="nav-group-label">Resources</div>
-                <div class="nav-btn" onclick="View.show('docs')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["docs"]">
                     <div class="nav-main"><i class="fas fa-book"></i><span>Documentation</span></div>
                     <span class="nav-hint">help</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('tutorials')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["tutorials"]">
                     <div class="nav-main"><i class="fas fa-graduation-cap"></i><span>Tutorials</span></div>
                     <span class="nav-hint">learn</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('community')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["community"]">
                     <div class="nav-main"><i class="fas fa-users"></i><span>Community</span></div>
                     <span class="nav-hint">social</span>
                 </div>
@@ -1431,15 +126,15 @@
 
             <div class="nav-group">
                 <div class="nav-group-label">System</div>
-                <div class="nav-btn" onclick="View.show('terminal')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["terminal"]">
                     <div class="nav-main"><i class="fas fa-terminal"></i><span>Terminal</span></div>
                     <span class="nav-hint">shell</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('updates')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["updates"]">
                     <div class="nav-main"><i class="fas fa-download"></i><span>Updates</span></div>
                     <span class="nav-hint">sync</span>
                 </div>
-                <div class="nav-btn" onclick="View.show('settings')">
+                <div class="nav-btn" data-csp-event="onclick" data-action="call:View.show|args" data-args="["settings"]">
                     <div class="nav-main"><i class="fas fa-cogs"></i><span>Settings</span></div>
                     <span class="nav-hint">prefs</span>
                 </div>
@@ -1456,14 +151,14 @@
         <div id="view-projects" class="view-section active">
             <h1>
                 My Projects
-                <button class="btn-action" onclick="View.show('create')"><i class="fas fa-plus"></i> NEW</button>
+                <button class="btn-action" data-csp-event="onclick" data-action="call:View.show|args" data-args="["create"]"><i class="fas fa-plus"></i> NEW</button>
             </h1>
             <div class="beta-panel">
                 <div>
                     <div class="beta-panel-title">Public beta path</div>
                     <div class="beta-panel-copy">Start with the bundled Default Project. Advanced editors and local AI setup are still experimental for this beta.</div>
                 </div>
-                <button class="btn-action" onclick="launchBetaProject()"><i class="fas fa-rocket"></i> Open Beta Project</button>
+                <button class="btn-action" data-csp-event="onclick" data-action="call:launchBetaProject"><i class="fas fa-rocket"></i> Open Beta Project</button>
             </div>
             <div id="project-list" class="projects-grid">
                 <div style="padding:20px; color:#666;">Loading projects...</div>
@@ -1525,20 +220,20 @@
                         <p style="color:#4488ff; font-size:12px; margin-bottom:16px; letter-spacing:1px;">── 2D ENGINES
                             ──────────────────────</p>
                         <div class="engine-selection six-col" style="margin-bottom:20px;">
-                            <div class="engine-card" onclick="Wizard.selectEngine('rpg-topdown')">
+                            <div class="engine-card" data-csp-event="onclick" data-action="call:Wizard.selectEngine|args" data-args="["rpg-topdown"]">
                                 <span class="engine-card-badge badge-2d">2D</span>
                                 <i class="fas fa-map"></i>
                                 <div class="engine-card-title">RPG Top-Down</div>
                                 <div class="engine-card-desc">Classic 2D RPG with exploration, quests, and dialogue
                                 </div>
                             </div>
-                            <div class="engine-card" onclick="Wizard.selectEngine('platformer-2d')">
+                            <div class="engine-card" data-csp-event="onclick" data-action="call:Wizard.selectEngine|args" data-args="["platformer-2d"]">
                                 <span class="engine-card-badge badge-2d">2D</span>
                                 <i class="fas fa-running"></i>
                                 <div class="engine-card-title">Platformer 2D</div>
                                 <div class="engine-card-desc">Side-scrolling action with physics and jumping</div>
                             </div>
-                            <div class="engine-card" onclick="Wizard.selectEngine('iso-pixel')">
+                            <div class="engine-card" data-csp-event="onclick" data-action="call:Wizard.selectEngine|args" data-args="["iso-pixel"]">
                                 <span class="engine-card-badge badge-2d">2D</span>
                                 <i class="fas fa-cubes"></i>
                                 <div class="engine-card-title">Isometric</div>
@@ -1548,21 +243,21 @@
                         <p style="color:#4488ff; font-size:12px; margin-bottom:16px; letter-spacing:1px;">── 3D ENGINES
                             ──────────────────────</p>
                         <div class="engine-selection six-col">
-                            <div class="engine-card" onclick="Wizard.selectEngine('unified-3d', 'topdown-3d')">
+                            <div class="engine-card" data-csp-event="onclick" data-action="call:Wizard.selectEngine|args" data-args="["unified-3d","topdown-3d"]">
                                 <span class="engine-card-badge badge-3d">3D</span>
                                 <i class="fas fa-street-view"></i>
                                 <div class="engine-card-title">Top-Down 3D</div>
                                 <div class="engine-card-desc">Low-poly 3D RPG/adventure with overhead camera and physics
                                 </div>
                             </div>
-                            <div class="engine-card" onclick="Wizard.selectEngine('unified-3d', 'fps-3d')">
+                            <div class="engine-card" data-csp-event="onclick" data-action="call:Wizard.selectEngine|args" data-args="["unified-3d","fps-3d"]">
                                 <span class="engine-card-badge badge-3d">3D</span>
                                 <i class="fas fa-crosshairs"></i>
                                 <div class="engine-card-title">FPS / First Person</div>
                                 <div class="engine-card-desc">First-person shooter or explorer with voxel world editor
                                 </div>
                             </div>
-                            <div class="engine-card" onclick="Wizard.selectEngine('unified-3d', 'platformer-3d')">
+                            <div class="engine-card" data-csp-event="onclick" data-action="call:Wizard.selectEngine|args" data-args="["unified-3d","platformer-3d"]">
                                 <span class="engine-card-badge badge-3d">3D</span>
                                 <i class="fas fa-layer-group"></i>
                                 <div class="engine-card-title">Platformer 3D</div>
@@ -1578,19 +273,19 @@
                             <p style="color:#888; margin-bottom:12px;">Select the visual quality level for your 3D
                                 project. Lower = better performance on older hardware.</p>
                             <div class="quality-grid" id="quality-grid">
-                                <div class="quality-card" onclick="Wizard.selectQuality('low')">
+                                <div class="quality-card" data-csp-event="onclick" data-action="call:Wizard.selectQuality|args" data-args="["low"]">
                                     <div class="quality-card-title">Low</div>
                                     <div class="quality-card-desc">No shadows<br>Simple fog<br>60fps mobile</div>
                                 </div>
-                                <div class="quality-card selected" onclick="Wizard.selectQuality('medium')">
+                                <div class="quality-card selected" data-csp-event="onclick" data-action="call:Wizard.selectQuality|args" data-args="["medium"]">
                                     <div class="quality-card-title">Medium ★</div>
                                     <div class="quality-card-desc">Soft shadows<br>Standard fog<br>Recommended</div>
                                 </div>
-                                <div class="quality-card" onclick="Wizard.selectQuality('high')">
+                                <div class="quality-card" data-csp-event="onclick" data-action="call:Wizard.selectQuality|args" data-args="["high"]">
                                     <div class="quality-card-title">High</div>
                                     <div class="quality-card-desc">Sharp shadows<br>PCF filtering<br>Desktop</div>
                                 </div>
-                                <div class="quality-card" onclick="Wizard.selectQuality('ultra')">
+                                <div class="quality-card" data-csp-event="onclick" data-action="call:Wizard.selectQuality|args" data-args="["ultra"]">
                                     <div class="quality-card-title">Ultra</div>
                                     <div class="quality-card-desc">PCSS shadows<br>Full effects<br>High-end GPU</div>
                                 </div>
@@ -1623,12 +318,12 @@
                         <h2 style="color:var(--accent); margin-top:0;">Choose Template</h2>
                         <p style="color:#888; margin-bottom: 20px;">Start with a template or create from scratch.</p>
                         <div class="template-selection">
-                            <div class="template-card selected" onclick="Wizard.selectTemplate('blank')">
+                            <div class="template-card selected" data-csp-event="onclick" data-action="call:Wizard.selectTemplate|args" data-args="["blank"]">
                                 <h3 style="color:#fff; margin-top:0;">⚡ Blank Project</h3>
                                 <p style="color:#888; font-size:14px; line-height:1.4;">Start from scratch with an empty
                                     project structure</p>
                             </div>
-                            <div class="template-card" onclick="Wizard.selectTemplate('demo')">
+                            <div class="template-card" data-csp-event="onclick" data-action="call:Wizard.selectTemplate|args" data-args="["demo"]">
                                 <h3 style="color:#fff; margin-top:0;">🎮 Demo Project</h3>
                                 <p style="color:#888; font-size:14px; line-height:1.4;">Pre-configured demo with sample
                                     assets and logic</p>
@@ -1670,13 +365,13 @@
 
                 <!-- Wizard Actions -->
                 <div class="wizard-actions">
-                    <button class="btn-action" onclick="Wizard.prev()" id="wizard-prev-btn" style="display:none;">
+                    <button class="btn-action" data-csp-event="onclick" data-action="call:Wizard.prev" id="wizard-prev-btn" style="display:none;">
                         <i class="fas fa-arrow-left"></i> Previous
                     </button>
-                    <button class="btn-action" onclick="Wizard.next()" id="wizard-next-btn">
+                    <button class="btn-action" data-csp-event="onclick" data-action="call:Wizard.next" id="wizard-next-btn">
                         Next <i class="fas fa-arrow-right"></i>
                     </button>
-                    <button class="btn-action" onclick="Wizard.create()" id="wizard-create-btn" style="display:none;">
+                    <button class="btn-action" data-csp-event="onclick" data-action="call:Wizard.create" id="wizard-create-btn" style="display:none;">
                         <i class="fas fa-rocket"></i> Create Project
                     </button>
                 </div>
@@ -1744,7 +439,7 @@
             <h1><i class="fas fa-layer-group"></i> Project Templates</h1>
             <div style="max-width: 900px; margin: 20px auto;">
                 <div class="projects-grid">
-                    <div class="project-card" onclick="View.show('create')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:View.show|args" data-args="["create"]">
                         <div class="p-icon" style="color:var(--accent);"><i class="fas fa-map"></i></div>
                         <div class="p-title">RPG Adventure</div>
                         <div class="p-path" style="color:#888;">Top-down RPG with quest system</div>
@@ -1753,7 +448,7 @@
                             <span style="color:var(--accent);"><i class="fas fa-star"></i> Popular</span>
                         </div>
                     </div>
-                    <div class="project-card" onclick="View.show('create')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:View.show|args" data-args="["create"]">
                         <div class="p-icon" style="color:#2ecc71;"><i class="fas fa-running"></i></div>
                         <div class="p-title">Platformer Base</div>
                         <div class="p-path" style="color:#888;">2D platformer with physics</div>
@@ -1762,7 +457,7 @@
                             <span style="color:#2ecc71;"><i class="fas fa-bolt"></i> Quick Start</span>
                         </div>
                     </div>
-                    <div class="project-card" onclick="View.show('create')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:View.show|args" data-args="["create"]">
                         <div class="p-icon" style="color:#3498db;"><i class="fas fa-cubes"></i></div>
                         <div class="p-title">Isometric World</div>
                         <div class="p-path" style="color:#888;">3D isometric pixel art game</div>
@@ -1771,7 +466,7 @@
                             <span style="color:#3498db;"><i class="fas fa-cube"></i> 3D Feel</span>
                         </div>
                     </div>
-                    <div class="project-card" onclick="showToast('⚙️ Coming soon!', 'info')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:showToast|args" data-args="["⚙️ Coming soon!","info"]">
                         <div class="p-icon" style="color:#666;"><i class="fas fa-file"></i></div>
                         <div class="p-title">Blank Project</div>
                         <div class="p-path" style="color:#666;">Start from scratch</div>
@@ -1812,7 +507,7 @@
                             <div style="color:#666; font-size:14px;">Scenes & Environments</div>
                         </div>
                     </div>
-                    <button class="btn-action" style="margin-top:30px;" onclick="window.location.href='tools.html'">
+                    <button class="btn-action" style="margin-top:30px;" data-csp-event="onclick" data-action="call:goTools">
                         <i class="fas fa-folder-open"></i> Open Asset Manager
                     </button>
                 </div>
@@ -1842,7 +537,7 @@
             <h1><i class="fas fa-graduation-cap"></i> Tutorials</h1>
             <div style="max-width: 900px; margin: 20px auto;">
                 <div class="projects-grid" style="grid-template-columns: repeat(2, 1fr);">
-                    <div class="project-card" onclick="showToast('📺 Opening tutorial...', 'info')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:showToast|args" data-args="["📺 Opening tutorial...","info"]">
                         <div class="p-icon" style="color:var(--accent);"><i class="fas fa-play-circle"></i></div>
                         <div class="p-title">Getting Started</div>
                         <div class="p-path" style="color:#888;">Create your first game in 10 minutes</div>
@@ -1851,7 +546,7 @@
                             <span style="color:var(--accent);"><i class="fas fa-star"></i> Beginner</span>
                         </div>
                     </div>
-                    <div class="project-card" onclick="showToast('📺 Opening tutorial...', 'info')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:showToast|args" data-args="["📺 Opening tutorial...","info"]">
                         <div class="p-icon" style="color:#2ecc71;"><i class="fas fa-play-circle"></i></div>
                         <div class="p-title">Quest System</div>
                         <div class="p-path" style="color:#888;">Build engaging quests for your RPG</div>
@@ -1860,7 +555,7 @@
                             <span style="color:#2ecc71;"><i class="fas fa-star"></i> Intermediate</span>
                         </div>
                     </div>
-                    <div class="project-card" onclick="showToast('📺 Opening tutorial...', 'info')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:showToast|args" data-args="["📺 Opening tutorial...","info"]">
                         <div class="p-icon" style="color:#3498db;"><i class="fas fa-play-circle"></i></div>
                         <div class="p-title">Dialogue Editor</div>
                         <div class="p-path" style="color:#888;">Create branching conversations</div>
@@ -1869,7 +564,7 @@
                             <span style="color:#3498db;"><i class="fas fa-star"></i> Beginner</span>
                         </div>
                     </div>
-                    <div class="project-card" onclick="showToast('📺 Opening tutorial...', 'info')">
+                    <div class="project-card" data-csp-event="onclick" data-action="call:showToast|args" data-args="["📺 Opening tutorial...","info"]">
                         <div class="p-icon" style="color:#e74c3c;"><i class="fas fa-play-circle"></i></div>
                         <div class="p-title">Publishing Guide</div>
                         <div class="p-path" style="color:#888;">Export and distribute your game</div>
@@ -1893,19 +588,19 @@
                     </p>
                     <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:15px;">
                         <button class="btn-action" style="width:100%;"
-                            onclick="showToast('🌐 Opening Discord...', 'info')">
+                            data-csp-event="onclick" data-action="call:showToast|args" data-args="["🌐 Opening Discord...","info"]">
                             <i class="fab fa-discord"></i> Discord Server
                         </button>
                         <button class="btn-action" style="width:100%;"
-                            onclick="showToast('🌐 Opening forum...', 'info')">
+                            data-csp-event="onclick" data-action="call:showToast|args" data-args="["🌐 Opening forum...","info"]">
                             <i class="fas fa-comments"></i> Community Forum
                         </button>
                         <button class="btn-action" style="width:100%;"
-                            onclick="showToast('🌐 Opening GitHub...', 'info')">
+                            data-csp-event="onclick" data-action="call:showToast|args" data-args="["🌐 Opening GitHub...","info"]">
                             <i class="fab fa-github"></i> GitHub Repository
                         </button>
                         <button class="btn-action" style="width:100%;"
-                            onclick="showToast('🌐 Opening website...', 'info')">
+                            data-csp-event="onclick" data-action="call:showToast|args" data-args="["🌐 Opening website...","info"]">
                             <i class="fas fa-globe"></i> Official Website
                         </button>
                     </div>
@@ -1932,7 +627,7 @@
                         placeholder="Your Name">
                 </div>
                 <div style="text-align: right; margin-top: 20px;">
-                    <button class="btn-action" onclick="saveSettings()"><i class="fas fa-save"></i> Save
+                    <button class="btn-action" data-csp-event="onclick" data-action="call:saveSettings"><i class="fas fa-save"></i> Save
                         Settings</button>
                 </div>
             </div>
@@ -1945,8 +640,8 @@
                 <div style="font-size: 20px; font-weight: bold; color: #fff;"><i class="fas fa-clipboard-list"></i>
                     SYSTEM LOGS</div>
                 <div style="display: flex; gap: 10px;">
-                    <button class="btn-action" onclick="LogManager.clear()">CLEAR</button>
-                    <button class="btn-action" style="background:#e74c3c;" onclick="LogManager.hide()">CLOSE</button>
+                    <button class="btn-action" data-csp-event="onclick" data-action="call:LogManager.clear">CLEAR</button>
+                    <button class="btn-action" style="background:#e74c3c;" data-csp-event="onclick" data-action="call:LogManager.hide">CLOSE</button>
                 </div>
             </div>
             <div class="log-content" id="log-list"></div>
@@ -1966,11 +661,11 @@
                 Are you sure you want to proceed?
             </div>
             <div class="modal-actions">
-                <button class="btn-action" onclick="ConfirmModal.hide()">
+                <button class="btn-action" data-csp-event="onclick" data-action="call:ConfirmModal.hide">
                     <i class="fas fa-times"></i> Cancel
                 </button>
                 <button class="btn-action" style="background:var(--danger); border-color:var(--danger);"
-                    onclick="ConfirmModal.confirm()" id="confirm-modal-btn">
+                    data-csp-event="onclick" data-action="call:ConfirmModal.confirm" id="confirm-modal-btn">
                     <i class="fas fa-check"></i> Confirm
                 </button>
             </div>

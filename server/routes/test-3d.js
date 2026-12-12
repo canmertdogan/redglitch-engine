@@ -70,7 +70,7 @@ function runExistenceTests(category, checks) {
             results.push({ test: `${name} exists`, status: ok ? 'PASS' : 'FAIL', path: rel });
         } catch (e) {
             recordTest(category, `${name} exists`, false, e.message);
-            results.push({ test: `${name} exists`, status: 'FAIL', error: e.message });
+            results.push({ test: `${name} exists`, status: 'FAIL', error: 'Diagnostic check failed' });
         }
     }
     return results;
@@ -89,7 +89,7 @@ router.post('/shared-3d', (req, res) => {
         ]);
         res.json({ category, tests: results, timestamp: activeStore.timestamp });
     } catch (err) {
-        res.status(500).json({ error: err.message, category });
+        console.error('[test-3d]', err); res.status(500).json({ error: 'Internal Server Error', category });
     }
 });
 
@@ -108,7 +108,7 @@ router.post('/topdown-3d', (req, res) => {
         ]);
         res.json({ category, tests: results, timestamp: activeStore.timestamp });
     } catch (err) {
-        res.status(500).json({ error: err.message, category });
+        console.error('[test-3d]', err); res.status(500).json({ error: 'Internal Server Error', category });
     }
 });
 
@@ -127,7 +127,7 @@ router.post('/fps-3d', (req, res) => {
         ]);
         res.json({ category, tests: results, timestamp: activeStore.timestamp });
     } catch (err) {
-        res.status(500).json({ error: err.message, category });
+        console.error('[test-3d]', err); res.status(500).json({ error: 'Internal Server Error', category });
     }
 });
 
@@ -146,7 +146,7 @@ router.post('/platformer-3d', (req, res) => {
         ]);
         res.json({ category, tests: results, timestamp: activeStore.timestamp });
     } catch (err) {
-        res.status(500).json({ error: err.message, category });
+        console.error('[test-3d]', err); res.status(500).json({ error: 'Internal Server Error', category });
     }
 });
 
@@ -204,7 +204,7 @@ router.post('/run-all', (req, res) => {
     testPromise = runPromise;
     runPromise.then(
         (result) => res.json(result),
-        (err) => res.status(500).json({ error: err.message, category: 'run-all' })
+        (err) => { console.error('[test-3d] run-all failed:', err); return res.status(500).json({ error: 'Internal Server Error', category: 'run-all' }); }
     );
 });
 
@@ -254,8 +254,8 @@ router.post('/advanced/shared-3d-runtime', (req, res) => {
                 cameraOk ? 'All camera modes present' : 'Missing camera modes in Camera3DController');
             results.push({ test: 'Camera3DController modes defined', status: cameraOk ? 'PASS' : 'FAIL' });
         } catch (e) {
-            recordTest(category, 'Camera3DController modes defined', false, e.message);
-            results.push({ test: 'Camera3DController modes defined', status: 'FAIL', error: e.message });
+            recordTest(category, 'Camera3DController modes defined', false, 'Diagnostic check failed'); console.error('[test-3d] Camera check failed:', e);
+            results.push({ test: 'Camera3DController modes defined', status: 'FAIL', error: 'Diagnostic check failed' });
         }
 
         // Test 2: Engine3DBase exposes the required lifecycle interface
@@ -268,8 +268,8 @@ router.post('/advanced/shared-3d-runtime', (req, res) => {
                 hasInterface ? 'Interface validated' : 'Missing required methods in Engine3DBase');
             results.push({ test: 'Engine3DBase has required interface', status: hasInterface ? 'PASS' : 'FAIL' });
         } catch (e) {
-            recordTest(category, 'Engine3DBase has required interface', false, e.message);
-            results.push({ test: 'Engine3DBase has required interface', status: 'FAIL', error: e.message });
+            recordTest(category, 'Engine3DBase has required interface', false, 'Diagnostic check failed'); console.error('[test-3d] Engine3DBase check failed:', e);
+            results.push({ test: 'Engine3DBase has required interface', status: 'FAIL', error: 'Diagnostic check failed' });
         }
 
         // Test 3: Save3D module exists
@@ -280,8 +280,8 @@ router.post('/advanced/shared-3d-runtime', (req, res) => {
                 ok ? 'Save system ready' : 'Save3D not available');
             results.push({ test: 'Save3D module functional', status: ok ? 'PASS' : 'FAIL' });
         } catch (e) {
-            recordTest(category, 'Save3D module functional', false, e.message);
-            results.push({ test: 'Save3D module functional', status: 'FAIL', error: e.message });
+            recordTest(category, 'Save3D module functional', false, 'Diagnostic check failed'); console.error('[test-3d] Save3D check failed:', e);
+            results.push({ test: 'Save3D module functional', status: 'FAIL', error: 'Diagnostic check failed' });
         }
 
         // Test 4: Renderer3D (Three.js renderer) module exists
@@ -292,8 +292,8 @@ router.post('/advanced/shared-3d-runtime', (req, res) => {
                 ok ? 'Three.js renderer ready' : 'Renderer unavailable');
             results.push({ test: 'Renderer3D WebGL support', status: ok ? 'PASS' : 'FAIL' });
         } catch (e) {
-            recordTest(category, 'Renderer3D WebGL support', false, e.message);
-            results.push({ test: 'Renderer3D WebGL support', status: 'FAIL', error: e.message });
+            recordTest(category, 'Renderer3D WebGL support', false, 'Diagnostic check failed'); console.error('[test-3d] Renderer3D check failed:', e);
+            results.push({ test: 'Renderer3D WebGL support', status: 'FAIL', error: 'Diagnostic check failed' });
         }
 
         // Test 5: Physics3DWorld (cannon-es) module exists
@@ -304,13 +304,13 @@ router.post('/advanced/shared-3d-runtime', (req, res) => {
                 ok ? 'Cannon-es physics ready' : 'Physics system unavailable');
             results.push({ test: 'Physics3DWorld cannon-es integration', status: ok ? 'PASS' : 'FAIL' });
         } catch (e) {
-            recordTest(category, 'Physics3DWorld cannon-es integration', false, e.message);
-            results.push({ test: 'Physics3DWorld cannon-es integration', status: 'FAIL', error: e.message });
+            recordTest(category, 'Physics3DWorld cannon-es integration', false, 'Diagnostic check failed'); console.error('[test-3d] Physics3DWorld check failed:', e);
+            results.push({ test: 'Physics3DWorld cannon-es integration', status: 'FAIL', error: 'Diagnostic check failed' });
         }
 
         res.json({ category, tests: results, timestamp: activeStore.timestamp });
     } catch (err) {
-        res.status(500).json({ error: err.message, category });
+        console.error('[test-3d]', err); res.status(500).json({ error: 'Internal Server Error', category });
     }
 });
 

@@ -1,9 +1,11 @@
 {
+  "schemaVersion": 2,
   "metadata": {
     "name": "Main Campaign",
     "description": "",
     "author": "",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "id": "main_campaign"
   },
   "nodes": [
     {

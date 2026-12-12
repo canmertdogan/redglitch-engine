@@ -8,7 +8,7 @@ router.get('/status', async (req, res) => {
         const status = await gitService.status();
         res.json({ status });
     } catch (err) {
-        res.status(500).json({ error: err.message || 'Error getting git status' });
+        console.error('[Git:Status]', err); res.status(500).json({ error: 'Error getting git status' });
     }
 });
 
@@ -33,7 +33,7 @@ router.post('/add', async (req, res) => {
         }
         res.json(result);
     } catch (err) {
-        res.status(500).json({ error: err.message || 'Error adding file to git' });
+        console.error('[Git:Add]', err); res.status(500).json({ error: 'Error adding file to git' });
     }
 });
 
@@ -53,7 +53,7 @@ router.post('/commit', async (req, res) => {
         }
         res.json(result);
     } catch (err) {
-        res.status(500).json({ error: err.message || 'Error committing to git' });
+        console.error('[Git:Commit]', err); res.status(500).json({ error: 'Error committing to git' });
     }
 });
 
@@ -62,7 +62,7 @@ router.get('/diff', async (req, res) => {
         const diff = await gitService.diff();
         res.json({ diff });
     } catch (err) {
-        res.status(500).json({ error: err.message || 'Error getting git diff' });
+        console.error('[Git:Diff]', err); res.status(500).json({ error: 'Error getting git diff' });
     }
 });
 

@@ -3,45 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws: http:; img-src 'self' data: blob:;">
     <title>Redglitch Game Studio</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link href="fonts/fonts.css" rel="stylesheet">
     <link rel="stylesheet" href="pixel_scrollbars.css">
     <link rel="stylesheet" href="lib/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="tools.css?v=13">
-    <script>
-        // --- Sidebar Management (In-Head to avoid ReferenceErrors) ---
-        window.toggleSidebar = function() {
-            const sb = document.getElementById('sidebar');
-            const handle = document.getElementById('sidebar-handle');
-            if (!sb || !handle) return;
-            sb.classList.toggle('collapsed');
-            handle.innerText = sb.classList.contains('collapsed') ? '⏵' : '⏴';
-        };
-
-        window.toggleRightSidebar = function() {
-            const sb = document.getElementById('right-sidebar');
-            const handle = document.getElementById('right-sidebar-handle');
-            if (!sb || !handle) return;
-            sb.classList.toggle('collapsed');
-            handle.innerText = sb.classList.contains('collapsed') ? '⏴' : '⏵';
-        };
-
-        window.switchRightSidebar = function(pane) {
-            console.log('[Studio] Switching right sidebar to:', pane);
-            document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
-            const tab = document.getElementById(`tab-${pane}`);
-            if (tab) tab.classList.add('active');
-
-            document.querySelectorAll('.sidebar-content-pane').forEach(p => p.classList.add('hidden'));
-            const paneEl = document.getElementById(`pane-${pane}`);
-            if (paneEl) paneEl.classList.remove('hidden');
-            
-            if (pane === 'files' && typeof window.loadTree === 'function') {
-                window.loadTree();
-            }
-        };
-    </script>
+    <script src="tools-head.js"></script>
 </head>
 <body>
 
@@ -52,7 +21,7 @@
     <div id="titlebar">
         <div class="title-group">
             <div class="dropdown brand-dropdown" id="brand-dropdown">
-                <div class="app-icon brand-trigger" onclick="toggleDropdown(event, 'brand-dropdown')">
+                <div class="app-icon brand-trigger" data-csp-event="onclick" data-action="call:toggleDropdown|event-brand">
                     <div class="app-icon-mark"><img src="/favicon.ico" alt="" aria-hidden="true"></div>
                     <div class="app-icon-copy">
                         <div class="brand-line">
@@ -63,26 +32,26 @@
                     <i class="fas fa-caret-down brand-dropdown-caret" aria-hidden="true"></i>
                 </div>
                 <div class="dropdown-content brand-dropdown-menu">
-                    <div class="dropdown-item" onclick="openProjectManager('open'); closeAllDropdowns();"><span>📂</span> Load Project</div>
-                    <div class="dropdown-item" onclick="openProjectManager('new'); closeAllDropdowns();"><span>➕</span> New Project</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:openProjectManager|thenClose" data-arg="open"><span>📂</span> Load Project</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:openProjectManager|thenClose" data-arg="new"><span>➕</span> New Project</div>
                     <div class="dropdown-divider"></div>
-                    <div class="dropdown-item" onclick="saveGlobalProject(); closeAllDropdowns();"><span>💾</span> Save Project</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:saveGlobalProject|thenClose"><span>💾</span> Save Project</div>
                     <div class="dropdown-divider"></div>
-                    <div class="dropdown-item" onclick="buildGame(); closeAllDropdowns();"><span>🔨</span> Build Project</div>
-                    <div class="dropdown-item" onclick="playGame(); closeAllDropdowns();"><span>▶</span> Run Project</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:buildGame|thenClose"><span>🔨</span> Build Project</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:playGame|thenClose"><span>▶</span> Run Project</div>
                     <div class="dropdown-divider"></div>
-                    <div class="dropdown-item" onclick="window.open('http://localhost:3000/launcher.html', '_blank'); closeAllDropdowns();"><span>🌐</span> Browser</div>
-                    <div class="dropdown-item" onclick="openWindow({id:'settings', title:'Preferences', icon:'⚙️', src:'preferences.html'}); closeAllDropdowns();"><span>⚙️</span> Preferences</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:openLauncher"><span>🌐</span> Browser</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:openSettingsTool"><span>⚙️</span> Preferences</div>
                     <div class="dropdown-divider"></div>
-                    <div class="dropdown-item" onclick="applyTheme('modern-light'); closeAllDropdowns();"><span>☀️</span> Modern Light</div>
-                    <div class="dropdown-item" onclick="applyTheme('modern-dark'); closeAllDropdowns();"><span>🌙</span> Modern Dark</div>
-                    <div class="dropdown-item" onclick="applyTheme('cyberpunk'); closeAllDropdowns();"><span>🟣</span> Cyberpunk</div>
-                    <div class="dropdown-item" onclick="applyTheme('classic-dungeon'); closeAllDropdowns();"><span>🛡️</span> Dungeon</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:applyTheme|thenClose" data-arg="modern-light"><span>☀️</span> Modern Light</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:applyTheme|thenClose" data-arg="modern-dark"><span>🌙</span> Modern Dark</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:applyTheme|thenClose" data-arg="cyberpunk"><span>🟣</span> Cyberpunk</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:applyTheme|thenClose" data-arg="classic-dungeon"><span>🛡️</span> Dungeon</div>
                     <div class="dropdown-divider"></div>
-                    <div class="dropdown-item" onclick="openWindow({id:'docs', title:'User\'s Manual', icon:'📘', src:'docs.html', w:900, h:700}); closeAllDropdowns();"><span>📘</span> User's Manual</div>
-                    <div class="dropdown-item" onclick="window.open('credits.html', '_blank'); closeAllDropdowns();"><span>📜</span> Credits</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:openDocsTool"><span>📘</span> User's Manual</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:openCredits"><span>📜</span> Credits</div>
                     <div class="dropdown-divider"></div>
-                    <div class="dropdown-item" onclick="confirmClose(); closeAllDropdowns();"><span>❌</span> Exit</div>
+                    <div class="dropdown-item" data-csp-event="onclick" data-action="call:confirmClose|thenClose"><span>❌</span> Exit</div>
                 </div>
             </div>
         </div>
@@ -96,9 +65,9 @@
 
         <div class="titlebar-actions">
             <div class="win-controls">
-                <div class="control-btn" onclick="if(window.electronAPI) window.electronAPI.minimize()">─</div>
-                <div class="control-btn" onclick="if(window.electronAPI) window.electronAPI.maximize()">◻</div>
-                <div class="control-btn close" onclick="confirmClose()">✕</div>
+                <div class="control-btn" data-csp-event="onclick" data-action="call:electronMinimize">─</div>
+                <div class="control-btn" data-csp-event="onclick" data-action="call:electronMaximize">◻</div>
+                <div class="control-btn close" data-csp-event="onclick" data-action="call:confirmClose">✕</div>
             </div>
         </div>
     </div>
@@ -106,28 +75,28 @@
     <!-- QUICK ACCESS TOOLBAR (Power User) -->
     <div id="quick-toolbar">
         <div class="toolbar-group">
-            <button class="tool-btn" title="Open Project List (Ctrl+O)" onclick="openProjectManager('open')"><i class="fas fa-folder-open"></i></button>
-            <button class="tool-btn" title="Open Explorer" onclick="openExplorer()"><i class="fas fa-folder"></i></button>
-            <button class="tool-btn" title="Save All (Ctrl+S)" onclick="saveGlobalProject()"><i class="fas fa-save"></i></button>
-            <button class="tool-btn" title="Project Command Center & Settings" onclick="openProjectSettings()"><i class="fas fa-cog"></i></button>
+            <button class="tool-btn" title="Open Project List (Ctrl+O)" data-csp-event="onclick" data-action="call:openProjectManager" data-arg="open"><i class="fas fa-folder-open"></i></button>
+            <button class="tool-btn" title="Open Explorer" data-csp-event="onclick" data-action="call:openExplorer"><i class="fas fa-folder"></i></button>
+            <button class="tool-btn" title="Save All (Ctrl+S)" data-csp-event="onclick" data-action="call:saveGlobalProject"><i class="fas fa-save"></i></button>
+            <button class="tool-btn" title="Project Command Center & Settings" data-csp-event="onclick" data-action="call:openProjectSettings"><i class="fas fa-cog"></i></button>
         </div>
 
         <div class="toolbar-group">
-            <button class="tool-btn" title="Undo" onclick="dispatchGlobalCommand('undo')"><i class="fas fa-undo"></i></button>
-            <button class="tool-btn" title="Redo" onclick="dispatchGlobalCommand('redo')"><i class="fas fa-redo"></i></button>
-            <button class="tool-btn" title="Cut" onclick="dispatchGlobalCommand('cut')"><i class="fas fa-cut"></i></button>
-            <button class="tool-btn" title="Copy" onclick="dispatchGlobalCommand('copy')"><i class="fas fa-copy"></i></button>
-            <button class="tool-btn" title="Paste" onclick="dispatchGlobalCommand('paste')"><i class="fas fa-paste"></i></button>
+            <button class="tool-btn" title="Undo" data-csp-event="onclick" data-action="call:dispatchGlobalCommand" data-arg="undo"><i class="fas fa-undo"></i></button>
+            <button class="tool-btn" title="Redo" data-csp-event="onclick" data-action="call:dispatchGlobalCommand" data-arg="redo"><i class="fas fa-redo"></i></button>
+            <button class="tool-btn" title="Cut" data-csp-event="onclick" data-action="call:dispatchGlobalCommand" data-arg="cut"><i class="fas fa-cut"></i></button>
+            <button class="tool-btn" title="Copy" data-csp-event="onclick" data-action="call:dispatchGlobalCommand" data-arg="copy"><i class="fas fa-copy"></i></button>
+            <button class="tool-btn" title="Paste" data-csp-event="onclick" data-action="call:dispatchGlobalCommand" data-arg="paste"><i class="fas fa-paste"></i></button>
         </div>
         
         <div class="toolbar-group">
-            <button class="tool-btn primary" title="Run Game (F5)" onclick="playGame()"><i class="fas fa-play"></i></button>
-            <button class="tool-btn" title="Pause" onclick="pauseGame()"><i class="fas fa-pause"></i></button>
-            <button class="tool-btn" title="Stop" onclick="stopGame()"><i class="fas fa-stop"></i></button>
-            <button class="tool-btn" title="Build Project" onclick="buildGame()"><i class="fas fa-hammer"></i></button>
+            <button class="tool-btn primary" title="Run Game (F5)" data-csp-event="onclick" data-action="call:playGame"><i class="fas fa-play"></i></button>
+            <button class="tool-btn" title="Pause" data-csp-event="onclick" data-action="call:pauseGame"><i class="fas fa-pause"></i></button>
+            <button class="tool-btn" title="Stop" data-csp-event="onclick" data-action="call:stopGame"><i class="fas fa-stop"></i></button>
+            <button class="tool-btn" title="Build Project" data-csp-event="onclick" data-action="call:buildGame"><i class="fas fa-hammer"></i></button>
             <div class="tool-separator"></div>
             <!-- Phase 20: Final QA & Stress Testing -->
-            <button class="tool-btn" title="QA Stress Test (Spawn 500 Entities)" onclick="qaStressTest()" style="color: #ff3366;"><i class="fas fa-bug"></i></button>
+            <button class="tool-btn" title="QA Stress Test (Spawn 500 Entities)" data-csp-event="onclick" data-action="call:qaStressTest" style="color: #ff3366;"><i class="fas fa-bug"></i></button>
         </div>
 
         <div class="toolbar-group">
@@ -136,20 +105,20 @@
         </div>
 
         <div class="toolbar-group">
-            <button class="tool-btn" title="Tile Windows (Exposé)" onclick="tileWindows()"><i class="fas fa-th-large"></i></button>
-            <button class="tool-btn" title="Toggle Left Sidebar" onclick="toggleSidebar()"><i class="fas fa-columns"></i></button>
-            <button class="tool-btn" title="Toggle Right Sidebar" onclick="toggleRightSidebar()"><i class="fas fa-columns fa-flip-horizontal"></i></button>
-            <button class="tool-btn" title="Fullscreen" onclick="toggleFullscreen()"><i class="fas fa-expand"></i></button>
+            <button class="tool-btn" title="Tile Windows (Exposé)" data-csp-event="onclick" data-action="call:tileWindows"><i class="fas fa-th-large"></i></button>
+            <button class="tool-btn" title="Toggle Left Sidebar" data-csp-event="onclick" data-action="call:toggleSidebar"><i class="fas fa-columns"></i></button>
+            <button class="tool-btn" title="Toggle Right Sidebar" data-csp-event="onclick" data-action="call:toggleRightSidebar"><i class="fas fa-columns fa-flip-horizontal"></i></button>
+            <button class="tool-btn" title="Fullscreen" data-csp-event="onclick" data-action="call:toggleFullscreen"><i class="fas fa-expand"></i></button>
         </div>
 
         <div class="toolbar-group">
-            <button class="tool-btn" title="Map Editor" onclick="openWindow(tools.find(t=>t.id==='editor'))"><i class="fas fa-map"></i></button>
-            <button class="tool-btn" title="Script Editor" onclick="openWindow(tools.find(t=>t.id==='script'))"><i class="fas fa-code"></i></button>
-            <button class="tool-btn" title="Pixel Art" onclick="openWindow(tools.find(t=>t.id==='pixel'))"><i class="fas fa-paint-brush"></i></button>
+            <button class="tool-btn" title="Map Editor" data-csp-event="onclick" data-action="call:openToolById|editor"><i class="fas fa-map"></i></button>
+            <button class="tool-btn" title="Script Editor" data-csp-event="onclick" data-action="call:openToolById|script"><i class="fas fa-code"></i></button>
+            <button class="tool-btn" title="Pixel Art" data-csp-event="onclick" data-action="call:openToolById|pixel"><i class="fas fa-paint-brush"></i></button>
         </div>
 
         <div class="toolbar-group" style="margin-left: auto;">
-            <select id="parent-kai-model-select" class="ai-model-select" title="AI Provider" onchange="window.KAI.setModel(this.value)">
+            <select id="parent-kai-model-select" class="ai-model-select" title="AI Provider" data-csp-event="onchange" data-action="call:kaiSetModel|this.value">
                 <option value="openrouter" selected>OPENROUTER</option>
                 <option value="google-ai-studio">GOOGLE AI STUDIO</option>
                 <option value="openai">OPENAI</option>
@@ -161,7 +130,7 @@
                 <option value="ollama">OLLAMA</option>
                 <option value="native">LOCAL (CORTEX)</option>
             </select>
-            <button id="parent-kai-mode-toggle" class="tool-btn ai-toggle-btn off" title="Toggle AI Assistant" onclick="window.KAI.toggleMode()">
+            <button id="parent-kai-mode-toggle" class="tool-btn ai-toggle-btn off" title="Toggle AI Assistant" data-csp-event="onclick" data-action="call:kaiToggleMode">
                 <i class="fas fa-brain"></i> <span>AI: OFF</span>
             </button>
         </div>
@@ -174,7 +143,7 @@
             <aside id="sidebar">
                 <div class="sidebar-header">TOOLS</div>
                 <div style="padding: 8px 10px 0;">
-                    <select id="react-tools-select" class="build-selector" title="Quick jump to React (v2) tool builds" onchange="window.openReactTool(this.value)">
+                    <select id="react-tools-select" class="build-selector" title="Quick jump to React (v2) tool builds" data-csp-event="onchange" data-action="call:window.openReactTool|this.value">
                         <option value="">QUICK JUMP (V2) ▾</option>
                     </select>
                 </div>
@@ -182,7 +151,7 @@
                     <!-- JS Injected -->
                 </div>
             </aside>
-            <div id="sidebar-handle" class="handle-btn" onclick="toggleSidebar()">⏴</div>
+            <div id="sidebar-handle" class="handle-btn" data-csp-event="onclick" data-action="call:toggleSidebar">⏴</div>
         </div>
 
         <!-- WORKSPACE -->
@@ -200,22 +169,22 @@
 
         <!-- RIGHT SIDEBAR: DEV OPS TOOLKIT -->
         <div id="right-sidebar-container">
-            <div id="right-sidebar-handle" class="handle-btn" onclick="toggleRightSidebar()">⏵</div>
+            <div id="right-sidebar-handle" class="handle-btn" data-csp-event="onclick" data-action="call:toggleRightSidebar">⏵</div>
             <aside id="right-sidebar">
                 <div class="sidebar-tabs">
-                    <div class="sidebar-tab active" id="tab-devops" onclick="switchRightSidebar('devops')">
+                    <div class="sidebar-tab active" id="tab-devops" data-csp-event="onclick" data-action="call:switchRightSidebar" data-arg="devops">
                         <i class="fas fa-terminal"></i> DEV OPS
                     </div>
-                    <div class="sidebar-tab" id="tab-files" onclick="switchRightSidebar('files')">
+                    <div class="sidebar-tab" id="tab-files" data-csp-event="onclick" data-action="call:switchRightSidebar" data-arg="files">
                         <i class="fas fa-folder-tree"></i> FILES
                     </div>
-                    <div class="sidebar-tab" id="tab-state" onclick="switchRightSidebar('state')">
+                    <div class="sidebar-tab" id="tab-state" data-csp-event="onclick" data-action="call:switchRightSidebar" data-arg="state">
                         <i class="fas fa-database"></i> STATE
                     </div>
-                    <div class="sidebar-tab" id="tab-events" onclick="switchRightSidebar('events')">
+                    <div class="sidebar-tab" id="tab-events" data-csp-event="onclick" data-action="call:switchRightSidebar" data-arg="events">
                         <i class="fas fa-bolt"></i> EVENTS
                     </div>
-                    <div class="sidebar-tab" id="tab-inspect" onclick="switchRightSidebar('inspect')">
+                    <div class="sidebar-tab" id="tab-inspect" data-csp-event="onclick" data-action="call:switchRightSidebar" data-arg="inspect">
                         <i class="fas fa-search"></i> INSPECT
                     </div>
                 </div>
@@ -227,21 +196,21 @@
                         <div class="dev-ops-panel">
                             <div class="cat-title">RUNTIME CONTROL</div>
                             <div class="dev-ops-grid">
-                                <div class="ops-btn" onclick="playGame()"><i class="fas fa-play" style="color:var(--green)"></i> PLAY</div>
-                                <div class="ops-btn" onclick="pauseGame()"><i class="fas fa-pause" style="color:var(--accent)"></i> PAUSE</div>
-                                <div class="ops-btn" onclick="stepFrame()"><i class="fas fa-step-forward" style="color:#aaa"></i> STEP</div>
-                                <div class="ops-btn" onclick="toggleConsole()"><i class="fas fa-terminal"></i> LOGS</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:playGame"><i class="fas fa-play" style="color:var(--green)"></i> PLAY</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:pauseGame"><i class="fas fa-pause" style="color:var(--accent)"></i> PAUSE</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:stepFrame"><i class="fas fa-step-forward" style="color:#aaa"></i> STEP</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:toggleConsole"><i class="fas fa-terminal"></i> LOGS</div>
                             </div>
                             <div style="margin-top:8px;">
                                 <label style="font-size:0.8rem; color:#aaa;">TIME SCALE: <span id="time-scale-val">1.0x</span></label>
-                                <input type="range" id="time-scale-slider" min="0" max="3" step="0.1" value="1" style="width:100%; margin-top:4px;" oninput="setTimeScale(this.value)">
+                                <input type="range" id="time-scale-slider" min="0" max="3" step="0.1" value="1" style="width:100%; margin-top:4px;" data-csp-event="oninput" data-action="call:setTimeScale|this.value">
                             </div>
                         </div>
 
                         <!-- BUILD MATRIX -->
                         <div class="dev-ops-panel">
                             <div class="cat-title">BUILD PIPELINE</div>
-                            <select class="build-selector" id="build-target" onchange="setBuildTarget(this.value)">
+                            <select class="build-selector" id="build-target" data-csp-event="onchange" data-action="call:setBuildTarget|this.value">
                                 <option value="windows">WINDOWS (EXE)</option>
                                 <option value="macos">MACOS (.APP)</option>
                                 <option value="android">ANDROID (APK)</option>
@@ -251,8 +220,8 @@
                                 <option value="all">ALL TARGETS (CI)</option>
                             </select>
                             <div class="ops-btn-row">
-                                <div class="ops-btn active" onclick="buildGame()"><i class="fas fa-hammer"></i> BUILD</div>
-                                <div class="ops-btn" onclick="cleanBuilds()"><i class="fas fa-broom"></i> CLEAN</div>
+                                <div class="ops-btn active" data-csp-event="onclick" data-action="call:buildGame"><i class="fas fa-hammer"></i> BUILD</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:cleanBuilds"><i class="fas fa-broom"></i> CLEAN</div>
                             </div>
                         </div>
 
@@ -260,10 +229,10 @@
                         <div class="dev-ops-panel">
                             <div class="cat-title">ASSET PIPELINE</div>
                             <div class="dev-ops-grid">
-                                <div class="ops-btn" onclick="scanAssets()"><i class="fas fa-sync"></i> INDEX</div>
-                                <div class="ops-btn" onclick="crunchAssets()"><i class="fas fa-compress"></i> CRUNCH</div>
-                                <div class="ops-btn" onclick="probeAssets()"><i class="fas fa-search"></i> PROBE</div>
-                                <div class="ops-btn" onclick="openTool('studio-dist/asset_manager.html')"><i class="fas fa-folder-open"></i> VIEW</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:scanAssets"><i class="fas fa-sync"></i> INDEX</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:crunchAssets"><i class="fas fa-compress"></i> CRUNCH</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:probeAssets"><i class="fas fa-search"></i> PROBE</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:openTool" data-arg="studio-dist/asset_manager.html"><i class="fas fa-folder-open"></i> VIEW</div>
                             </div>
                         </div>
 
@@ -271,7 +240,7 @@
                         <div class="dev-ops-panel">
                             <div class="cat-title" style="display:flex; justify-content:space-between; align-items:center;">
                                 VERSION CONTROL
-                                <i class="fas fa-sync" style="cursor:pointer; font-size:0.75rem;" title="Refresh Git Status" onclick="refreshGitStatus()"></i>
+                                <i class="fas fa-sync" style="cursor:pointer; font-size:0.75rem;" title="Refresh Git Status" data-csp-event="onclick" data-action="call:refreshGitStatus"></i>
                             </div>
                             <div class="git-status-line">
                                 <span>STATUS: <span id="git-branch-name" style="color:var(--accent)">checking...</span></span>
@@ -279,7 +248,7 @@
                             </div>
                             <div class="ops-btn-row">
                                 <button type="button" class="ops-btn" disabled title="No remote configured (local Git only)" style="opacity:0.45; cursor:not-allowed;"><i class="fas fa-arrow-down"></i> NO REMOTE</button>
-                                <button type="button" class="ops-btn" onclick="commitGitChanges()" title="Stage all and commit"><i class="fas fa-check"></i> COMMIT</button>
+                                <button type="button" class="ops-btn" data-csp-event="onclick" data-action="call:commitGitChanges" title="Stage all and commit"><i class="fas fa-check"></i> COMMIT</button>
                                 <button type="button" class="ops-btn" disabled title="No remote configured (local Git only)" style="opacity:0.45; cursor:not-allowed;"><i class="fas fa-arrow-up"></i> NO REMOTE</button>
                             </div>
                         </div>
@@ -287,19 +256,19 @@
                         <!-- DEBUG FLAGS -->
                         <div class="dev-ops-panel">
                             <div class="cat-title">ENGINE FLAGS</div>
-                            <label class="retro-toggle"><span style="color:#aaa;">GHOST MODE</span> <input type="checkbox" id="flag-ghost-mode" onchange="toggleGhostMode(this.checked)"></label>
-                            <label class="retro-toggle"><span style="color:#aaa;">GOD MODE</span> <input type="checkbox" id="flag-god-mode" onchange="toggleEngineFlag('godMode', this.checked)"></label>
-                            <label class="retro-toggle"><span style="color:#aaa;">COLLIDERS</span> <input type="checkbox" id="flag-colliders" onchange="toggleEngineFlag('colliders', this.checked)"></label>
-                            <label class="retro-toggle"><span style="color:#aaa;">AI BRAINS</span> <input type="checkbox" id="flag-ai-brains" checked onchange="toggleEngineFlag('aiBrains', this.checked)"></label>
-                            <label class="retro-toggle"><span style="color:#aaa;">VERBOSE LOG</span> <input type="checkbox" id="flag-verbose-log" checked onchange="toggleEngineFlag('verboseLog', this.checked)"></label>
+                            <label class="retro-toggle"><span style="color:#aaa;">GHOST MODE</span> <input type="checkbox" id="flag-ghost-mode" data-csp-event="onchange" data-action="call:toggleGhostMode|this.checked"></label>
+                            <label class="retro-toggle"><span style="color:#aaa;">GOD MODE</span> <input type="checkbox" id="flag-god-mode" data-csp-event="onchange" data-action="call:toggleEngineFlag|argExpr:this.checked" data-arg="godMode"></label>
+                            <label class="retro-toggle"><span style="color:#aaa;">COLLIDERS</span> <input type="checkbox" id="flag-colliders" data-csp-event="onchange" data-action="call:toggleEngineFlag|argExpr:this.checked" data-arg="colliders"></label>
+                            <label class="retro-toggle"><span style="color:#aaa;">AI BRAINS</span> <input type="checkbox" id="flag-ai-brains" checked data-csp-event="onchange" data-action="call:toggleEngineFlag|argExpr:this.checked" data-arg="aiBrains"></label>
+                            <label class="retro-toggle"><span style="color:#aaa;">VERBOSE LOG</span> <input type="checkbox" id="flag-verbose-log" checked data-csp-event="onchange" data-action="call:toggleEngineFlag|argExpr:this.checked" data-arg="verboseLog"></label>
                         </div>
 
                         <!-- DATA OPS -->
                         <div class="dev-ops-panel">
                             <div class="cat-title">DATA MANAGEMENT</div>
                             <div class="ops-btn-row">
-                                <div class="ops-btn" style="color:var(--red); border-color:#522;" onclick="wipeSaves()"><i class="fas fa-trash"></i> WIPE SAVE</div>
-                                <div class="ops-btn" onclick="dumpProjectDatabase()"><i class="fas fa-database"></i> DUMP DB</div>
+                                <div class="ops-btn" style="color:var(--red); border-color:#522;" data-csp-event="onclick" data-action="call:wipeSaves"><i class="fas fa-trash"></i> WIPE SAVE</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:dumpProjectDatabase"><i class="fas fa-database"></i> DUMP DB</div>
                             </div>
                         </div>
                     </div>
@@ -311,9 +280,9 @@
                         style="padding:12px; background: #000; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
                         <span style="font-size:12px; letter-spacing:1px; color:#aaa;">FILE MANAGER</span>
                         <div style="display:flex; gap:12px;">
-                             <i class="fas fa-plus" onclick="createNewFile()" title="New File" style="cursor:pointer; font-size:11px; opacity:0.6;"></i>
-                             <i class="fas fa-folder-plus" onclick="createNewFolder()" title="New Folder" style="cursor:pointer; font-size:11px; opacity:0.6;"></i>
-                             <i class="fas fa-sync" onclick="loadTree()" title="Refresh" style="cursor:pointer; font-size:11px; opacity:0.6;"></i>
+                             <i class="fas fa-plus" data-csp-event="onclick" data-action="call:createNewFile" title="New File" style="cursor:pointer; font-size:11px; opacity:0.6;"></i>
+                             <i class="fas fa-folder-plus" data-csp-event="onclick" data-action="call:createNewFolder" title="New Folder" style="cursor:pointer; font-size:11px; opacity:0.6;"></i>
+                             <i class="fas fa-sync" data-csp-event="onclick" data-action="call:loadTree" title="Refresh" style="cursor:pointer; font-size:11px; opacity:0.6;"></i>
                         </div>
                     </div>
                     <div id="file-tree-right" class="pixel-scroll" style="flex-grow:1; overflow-y:auto; padding:10px;">
@@ -330,15 +299,15 @@
                         <div class="dev-ops-panel">
                             <div class="cat-title">CAMPAIGN SNAPSHOTS</div>
                             <div class="ops-btn-row">
-                                <div class="ops-btn" onclick="takeCampaignSnapshot()"><i class="fas fa-camera"></i> SNAPSHOT</div>
-                                <div class="ops-btn" onclick="restoreCampaignSnapshot()" style="color:var(--accent);"><i class="fas fa-history"></i> RESTORE</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:takeCampaignSnapshot"><i class="fas fa-camera"></i> SNAPSHOT</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:restoreCampaignSnapshot" style="color:var(--accent);"><i class="fas fa-history"></i> RESTORE</div>
                             </div>
                         </div>
                         
                         <div class="dev-ops-panel">
                             <div class="cat-title" style="display:flex; justify-content:space-between;">
                                 GLOBAL VARIABLES
-                                <i class="fas fa-sync" style="cursor:pointer;" onclick="refreshCampaignState()"></i>
+                                <i class="fas fa-sync" style="cursor:pointer;" data-csp-event="onclick" data-action="call:refreshCampaignState"></i>
                             </div>
                             <div id="live-variables-list" style="display:flex; flex-direction:column; gap:4px; margin-top:8px;">
                                 <div style="color:#666; font-size:0.8rem; text-align:center;">Not connected to active engine.</div>
@@ -362,17 +331,17 @@
                             <div style="display:flex; gap:4px; flex-direction:column;">
                                 <input type="text" id="manual-trigger-name" placeholder="Trigger ID (e.g. SpawnBoss)" class="form-input" style="width:100%; margin-bottom:4px;">
                                 <input type="text" id="manual-trigger-payload" placeholder='Payload (JSON) e.g. {"x":10}' class="form-input" style="width:100%; margin-bottom:8px;">
-                                <div class="ops-btn active" onclick="dispatchManualTrigger()"><i class="fas fa-bolt"></i> FIRE TRIGGER</div>
+                                <div class="ops-btn active" data-csp-event="onclick" data-action="call:dispatchManualTrigger"><i class="fas fa-bolt"></i> FIRE TRIGGER</div>
                             </div>
                         </div>
                         
                         <div class="dev-ops-panel">
                             <div class="cat-title">COMMON EVENT SHORTCUTS</div>
                             <div class="dev-ops-grid" id="common-trigger-list">
-                                <div class="ops-btn" onclick="fireQuickTrigger('SpawnEnemy')"><i class="fas fa-skull"></i> SPAWN_ENEMY</div>
-                                <div class="ops-btn" onclick="fireQuickTrigger('GiveItem')"><i class="fas fa-gift"></i> GIVE_ITEM</div>
-                                <div class="ops-btn" onclick="fireQuickTrigger('LevelUp')"><i class="fas fa-star"></i> LEVEL_UP</div>
-                                <div class="ops-btn" onclick="fireQuickTrigger('KillAll')"><i class="fas fa-bomb"></i> KILL_ALL</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:fireQuickTrigger" data-arg="SpawnEnemy"><i class="fas fa-skull"></i> SPAWN_ENEMY</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:fireQuickTrigger" data-arg="GiveItem"><i class="fas fa-gift"></i> GIVE_ITEM</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:fireQuickTrigger" data-arg="LevelUp"><i class="fas fa-star"></i> LEVEL_UP</div>
+                                <div class="ops-btn" data-csp-event="onclick" data-action="call:fireQuickTrigger" data-arg="KillAll"><i class="fas fa-bomb"></i> KILL_ALL</div>
                             </div>
                         </div>
                     </div>
@@ -384,7 +353,7 @@
                         <div class="dev-ops-panel">
                             <div class="cat-title" style="display:flex; justify-content:space-between;">
                                 ENGINE METRICS
-                                <i class="fas fa-sync" style="cursor:pointer;" onclick="requestEngineInspect()"></i>
+                                <i class="fas fa-sync" style="cursor:pointer;" data-csp-event="onclick" data-action="call:requestEngineInspect"></i>
                             </div>
                             <div id="engine-metrics-list" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
                                 <div style="color:#666; font-size:0.8rem; text-align:center;">Waiting for engine data...</div>
@@ -404,7 +373,7 @@
         <div class="bw-box">
             <div class="bw-header">
                 <div class="bw-title"><span class="bw-icon">🔨</span> BUILD WIZARD</div>
-                <div class="bw-close" onclick="closeBuildWizard()">×</div>
+                <div class="bw-close" data-csp-event="onclick" data-action="call:closeBuildWizard">×</div>
             </div>
             <div class="bw-steps">
                 <div class="bw-step active" id="bw-s1"><div class="bw-step-num">1</div>CONFIGURE</div>
@@ -419,32 +388,32 @@
                     <div>
                         <div class="form-label" style="margin-bottom:12px;">Select Build Target</div>
                         <div class="bw-target-grid">
-                            <div class="bw-target-card selected" id="bwtc-windows" onclick="bwSelectTarget('windows')">
+                            <div class="bw-target-card selected" id="bwtc-windows" data-csp-event="onclick" data-action="call:bwSelectTarget" data-arg="windows">
                                 <div class="tc-icon">🪟</div>
                                 <div class="tc-label">WINDOWS</div>
                                 <div class="tc-sub">.exe installer</div>
                             </div>
-                            <div class="bw-target-card" id="bwtc-android" onclick="bwSelectTarget('android')">
+                            <div class="bw-target-card" id="bwtc-android" data-csp-event="onclick" data-action="call:bwSelectTarget" data-arg="android">
                                 <div class="tc-icon">🤖</div>
                                 <div class="tc-label">ANDROID</div>
                                 <div class="tc-sub">.apk / aab</div>
                             </div>
-                            <div class="bw-target-card" id="bwtc-macos" onclick="bwSelectTarget('macos')">
+                            <div class="bw-target-card" id="bwtc-macos" data-csp-event="onclick" data-action="call:bwSelectTarget" data-arg="macos">
                                 <div class="tc-icon">🍎</div>
                                 <div class="tc-label">MACOS</div>
                                 <div class="tc-sub">.app bundle</div>
                             </div>
-                            <div class="bw-target-card" id="bwtc-ios" onclick="bwSelectTarget('ios')">
+                            <div class="bw-target-card" id="bwtc-ios" data-csp-event="onclick" data-action="call:bwSelectTarget" data-arg="ios">
                                 <div class="tc-icon">📱</div>
                                 <div class="tc-label">IOS</div>
                                 <div class="tc-sub">xcode / ipa</div>
                             </div>
-                            <div class="bw-target-card" id="bwtc-web" onclick="bwSelectTarget('web')">
+                            <div class="bw-target-card" id="bwtc-web" data-csp-event="onclick" data-action="call:bwSelectTarget" data-arg="web">
                                 <div class="tc-icon">🕸️</div>
                                 <div class="tc-label">WEB</div>
                                 <div class="tc-sub">html5 bundle</div>
                             </div>
-                            <div class="bw-target-card" id="bwtc-all" onclick="bwSelectTarget('all')">
+                            <div class="bw-target-card" id="bwtc-all" data-csp-event="onclick" data-action="call:bwSelectTarget" data-arg="all">
                                 <div class="tc-icon">⚙️</div>
                                 <div class="tc-label">ALL CI</div>
                                 <div class="tc-sub">all targets</div>
@@ -483,8 +452,8 @@
                 </div>
             </div>
             <div class="bw-footer" id="bw-footer">
-                <button class="bw-btn bw-btn-cancel" onclick="closeBuildWizard()">CANCEL</button>
-                <button class="bw-btn bw-btn-primary" id="bw-btn-start" onclick="bwStartBuild()">START BUILD</button>
+                <button class="bw-btn bw-btn-cancel" data-csp-event="onclick" data-action="call:closeBuildWizard">CANCEL</button>
+                <button class="bw-btn bw-btn-primary" id="bw-btn-start" data-csp-event="onclick" data-action="call:bwStartBuild">START BUILD</button>
             </div>
         </div>
     </div>
@@ -494,17 +463,17 @@
             <div class="modal-header">
                 <div class="modal-title"><span>🚀</span> Architect's Forge</div>
                 <div style="display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:16px;">
-                    <button type="button" id="pm-tab-open" class="bw-btn bw-btn-primary" onclick="switchProjectModalTab('open')">OPEN PROJECT</button>
-                    <button type="button" id="pm-tab-new" class="bw-btn bw-btn-cancel" onclick="switchProjectModalTab('new')">NEW PROJECT</button>
+                    <button type="button" id="pm-tab-open" class="bw-btn bw-btn-primary" data-csp-event="onclick" data-action="call:switchProjectModalTab" data-arg="open">OPEN PROJECT</button>
+                    <button type="button" id="pm-tab-new" class="bw-btn bw-btn-cancel" data-csp-event="onclick" data-action="call:switchProjectModalTab" data-arg="new">NEW PROJECT</button>
                 </div>
-                <div class="modal-close" onclick="closeProjectModal()">×</div>
+                <div class="modal-close" data-csp-event="onclick" data-action="call:closeProjectModal">×</div>
             </div>
 
             <!-- OPEN EXISTING PROJECT PANE -->
             <div id="pm-pane-open" class="modal-body" style="flex-direction:column; padding:20px; gap:14px; overflow-y:auto;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div class="gallery-title">Select Existing Project</div>
-                    <button type="button" class="bw-btn bw-btn-cancel" style="padding:6px 12px; font-size:0.75rem;" onclick="loadExistingProjects()"><i class="fas fa-sync"></i> REFRESH</button>
+                    <button type="button" class="bw-btn bw-btn-cancel" style="padding:6px 12px; font-size:0.75rem;" data-csp-event="onclick" data-action="call:loadExistingProjects"><i class="fas fa-sync"></i> REFRESH</button>
                 </div>
                 <div id="existing-projects-list" class="gallery-grid" style="padding:0;">
                     <!-- JS Injected Project Cards -->
@@ -544,8 +513,8 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button class="btn-cancel" onclick="closeProjectModal()">CANCEL</button>
-                        <button class="btn-create" onclick="createNewProject()" id="btn-create-proj" disabled>
+                        <button class="btn-cancel" data-csp-event="onclick" data-action="call:closeProjectModal">CANCEL</button>
+                        <button class="btn-create" data-csp-event="onclick" data-action="call:createNewProject" id="btn-create-proj" disabled>
                             <span>+</span> CREATE PROJECT
                         </button>
                     </div>
@@ -557,13 +526,13 @@
     <!-- ENHANCED STATUS BAR -->
     <div id="status-bar">
         <div class="sb-section">
-            <div class="sb-item" onclick="openProjectManager('open')">
+            <div class="sb-item" data-csp-event="onclick" data-action="call:openProjectManager" data-arg="open">
                 <span class="sb-icon">📂</span> <span id="sb-project-name">LOADING...</span>
             </div>
-            <div class="sb-item" onclick="toggleRightSidebar(); switchRightSidebar('devops');">
+            <div class="sb-item" data-csp-event="onclick" data-action="call:toggleRightDevops">
                 <span class="sb-icon">🎋</span> <span id="sb-git-branch">git</span> <span class="sb-icon" style="font-size:10px;">↻</span>
             </div>
-            <div class="sb-item" onclick="toggleConsole()">
+            <div class="sb-item" data-csp-event="onclick" data-action="call:toggleConsole">
                 <span class="sb-icon sb-error">ⓧ</span> <span id="sb-errors">0</span>&nbsp;
                 <span class="sb-icon sb-warn">⚠</span> <span id="sb-warnings">0</span>
             </div>
@@ -584,14 +553,14 @@
 
         <div class="sb-section">
             <div class="sb-item" id="sb-cursor-pos">Ln 1, Col 1</div>
-            <div class="sb-item" id="sb-build-target" onclick="toggleRightSidebar()">Windows (EXE)</div>
+            <div class="sb-item" id="sb-build-target" data-csp-event="onclick" data-action="call:toggleRightSidebar">Windows (EXE)</div>
             <div class="sb-item" title="CPU Usage">
                 <span class="sb-icon">💻</span> <span id="sb-cpu">0%</span>
             </div>
             <div class="sb-item" title="Memory Usage">
                 <span class="sb-icon">🧠</span> <span id="sb-mem">0M</span>
             </div>
-            <div class="sb-item" onclick="if(window.electronAPI) window.electronAPI.openDevTools()" title="Open Developer Tools">
+            <div class="sb-item" data-csp-event="onclick" data-action="call:electronDevTools" title="Open Developer Tools">
                 <span class="sb-icon">🛠️</span> DEVTOOLS
             </div>
             <div class="sb-item" id="sb-clock">
@@ -604,32 +573,14 @@
     <script src="js/Studio.js"></script>
 
     <!-- Auto-Maximize Logic -->
-    <script>
-        // Desktop App (Electron) Mode: Maximize immediately
-        if (window.electronAPI) {
-            window.electronAPI.maximize();
-        }
-
-        // Web Browser Mode: Maximize on first click
-        document.addEventListener('click', function autoFullscreen() {
-            if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-                document.documentElement.requestFullscreen().catch(err => {
-                    console.log('Could not auto-maximize:', err);
-                });
-            }
-            document.removeEventListener('click', autoFullscreen);
-        }, { once: true });
-    </script>
+    <script src="tools-automax.js"></script>
 
     <!-- Integration System -->
     <script src="shared/EventBus.js?v=6"></script>
     <script src="shared/SharedProjectState.js?v=6"></script>
     <script src="shared/AssetManager.js?v=6"></script>
     <script src="ai/error-watcher.js?v=1"></script>
-    <script type="module">
-        import { ThoughtVisualizer } from './ai/ui/thought-visualizer.js';
-        window.RedglitchThoughtVisualizer = new ThoughtVisualizer(window.RedglitchEventBus);
-    </script>
+    <script type="module" src="tools-thought.js"></script>
     
     <!-- KAI AI Assistant (Redglitch AI Micro Edition) — mounted after shell load so Command Center & tools open without waiting on AI iframe -->
     <iframe id="kai-ai-panel" data-src="ai/ui/assistant-panel.html?v=10"
@@ -637,286 +588,13 @@
                    border: none; pointer-events: none; z-index: 9998;">
     </iframe>
     
-    <script>
-        // Kai Bridge to parent
-        function ensureKaiSrc() {
-            const iframe = document.getElementById('kai-ai-panel');
-            if (iframe && !iframe.getAttribute('src') && iframe.dataset && iframe.dataset.src) {
-                iframe.src = iframe.dataset.src;
-            }
-            return iframe;
-        }
-
-        window.KAI = {
-            toggleMode: () => {
-                // Killswitch: while the AI is actively generating, a click aborts
-                // just the in-flight response instead of tearing down the whole session.
-                const btn = document.getElementById('parent-kai-mode-toggle');
-                if (btn && btn.classList.contains('thinking')) {
-                    if (window.irab && window.irab.abort) window.irab.abort();
-                    return;
-                }
-                const iframe = ensureKaiSrc();
-                if (iframe && iframe.contentWindow && iframe.contentWindow.toggleKaiMode) {
-                    iframe.contentWindow.toggleKaiMode();
-                } else if (iframe && iframe.dataset && iframe.dataset.src) {
-                    iframe.addEventListener('load', () => {
-                        if (iframe.contentWindow && iframe.contentWindow.toggleKaiMode) {
-                            iframe.contentWindow.toggleKaiMode();
-                        }
-                    }, { once: true });
-                }
-            },
-            setModel: (provider) => {
-                let settings = {};
-                try { settings = JSON.parse(localStorage.getItem('kai_settings') || '{}'); } catch (_) {}
-                settings.provider = provider;
-                localStorage.setItem('kai_settings', JSON.stringify(settings));
-
-                if (provider !== 'native' && window.destroyIrabBridge) {
-                    window.destroyIrabBridge();
-                } else if (provider === 'native' && window.ensureIrabBridge) {
-                    const aiFlag = localStorage.getItem('kai_ai_enabled');
-                    if (aiFlag === 'true' || aiFlag === 'easy') {
-                        window.ensureIrabBridge({ force: false });
-                    }
-                }
-                if (window.KAI.syncStatus) window.KAI.syncStatus();
-
-                // Push into the live settings controller (if the Kai panel is already loaded)
-                // so the switch takes effect immediately without a page reload.
-                const iframe = document.getElementById('kai-ai-panel');
-                const AISettings = iframe && iframe.contentWindow && iframe.contentWindow.AISettings;
-                if (AISettings) {
-                    AISettings.settings.provider = provider;
-                    AISettings.saveSettings();
-                }
-                const AIChatUI = iframe && iframe.contentWindow && iframe.contentWindow.AIChatUI;
-                if (AIChatUI) AIChatUI.updateChatMeta();
-                if (window.KAI.showBalloon) {
-                    const labels = {
-                        openrouter: 'OpenRouter (Universal)',
-                        'google-ai-studio': 'Google AI Studio',
-                        openai: 'OpenAI Direct',
-                        anthropic: 'Anthropic Claude',
-                        gemini: 'Google Gemini',
-                        groq: 'Groq LPU',
-                        deepseek: 'DeepSeek',
-                        mistral: 'Mistral AI',
-                        ollama: 'Ollama (Local)',
-                        custom: 'Custom Gateway',
-                        native: 'Native Cortex'
-                    };
-                    window.KAI.showBalloon(`Model switched to ${labels[provider] || provider}.`);
-                }
-            },
-            showBalloon: (text) => {
-                const iframe = document.getElementById('kai-ai-panel');
-                if (iframe && iframe.contentWindow && iframe.contentWindow.AIChatUI) {
-                    iframe.contentWindow.AIChatUI.showSpeechBubble(text);
-                }
-            },
-            openChat: () => {
-                const iframe = ensureKaiSrc();
-                if (iframe && iframe.contentWindow && iframe.contentWindow.AIChatUI) {
-                    iframe.contentWindow.AIChatUI.openChat();
-                } else if (iframe && iframe.dataset && iframe.dataset.src) {
-                    iframe.addEventListener('load', () => {
-                        if (iframe.contentWindow && iframe.contentWindow.AIChatUI) {
-                            iframe.contentWindow.AIChatUI.openChat();
-                        }
-                    }, { once: true });
-                }
-            },
-            dismissBalloon: () => {
-                const iframe = document.getElementById('kai-ai-panel');
-                if (iframe && iframe.contentWindow && iframe.contentWindow.AIChatUI) {
-                    iframe.contentWindow.AIChatUI.dismiss();
-                }
-            },
-            injectContext: (text) => {
-                const iframe = document.getElementById('kai-ai-panel');
-                if (iframe && iframe.contentWindow && iframe.contentWindow.AIChatUI) {
-                    const input = iframe.contentWindow.document.getElementById('ai-chat-input');
-                    if (input) {
-                        input.value = text;
-                        // Don't auto-send, let the user review
-                    }
-                }
-            }
-        };
-        // Legacy alias
-        window.IRAB = window.KAI;
-
-        window.addEventListener('load', () => {
-            const iframe = document.getElementById('kai-ai-panel');
-            if (!iframe) return;
-            
-            let hitZones = [];
-
-            // Hit detection logic
-            const checkHit = (coords) => {
-                const { clientX: x, clientY: y } = coords;
-                let hit = false;
-                for (const zone of hitZones) {
-                    if (x >= zone.left && x <= zone.right && y >= zone.top && y <= zone.bottom) {
-                        hit = true;
-                        break;
-                    }
-                }
-                iframe.style.pointerEvents = hit ? 'auto' : 'none';
-            };
-
-            // Listen for data from the assistant
-            window.addEventListener('message', (e) => {
-                if (!e.data) return;
-                
-                if (e.data.type === 'kai:hitzones') {
-                    hitZones = e.data.zones;
-                } else if (e.data.type === 'kai:mousemove') {
-                    checkHit(e.data);
-                }
-            });
-
-            // Listen on parent window
-            window.addEventListener('mousemove', (e) => checkHit(e));
-            window.addEventListener('mousedown', (e) => checkHit(e));
-
-            iframe.addEventListener('load', () => {
-                try {
-                    const doc = iframe.contentWindow.document;
-                    doc.body.style.background = 'transparent';
-                    console.log('✅ Kai System Online (Smart Mode)!');
-                } catch (e) {
-                    console.warn('Kai: Cross-origin blocked hit detection fallback:', e);
-                    iframe.style.pointerEvents = 'auto';
-                }
-            });
-
-            if (!iframe.getAttribute('src') && iframe.dataset && iframe.dataset.src) {
-                const mountDeferredKai = () => {
-                    if (!iframe.getAttribute('src')) iframe.src = iframe.dataset.src;
-                };
-                if (typeof requestIdleCallback === 'function') {
-                    requestIdleCallback(mountDeferredKai, { timeout: 300 });
-                } else {
-                    setTimeout(mountDeferredKai, 80);
-                }
-            }
-        });
-    </script>
+    <script src="tools-kai.js"></script>
 
     <!-- IRAB Native Cortex Bridges -->
     <script src="ai/bridge.js?v=8"></script>
 
-    <script>
-        // AI Killswitch: reflect the real bridge/backend state on the toolbar button
-        // (off / connecting / online / thinking / offline) instead of a static ON/OFF label,
-        // and let it double as an abort button while a response is being generated.
-        (function setupAIKillswitch() {
-            const btn = document.getElementById('parent-kai-mode-toggle');
-            if (!btn) return;
-            const icon = btn.querySelector('i');
-            const label = btn.querySelector('span');
+    <script src="tools-kai-killswitch.js"></script>
 
-            const STATES = {
-                off:        { icon: 'fas fa-brain',                label: 'AI: OFF',      title: 'AI Assistant is disabled. Click to enable.' },
-                connecting: { icon: 'fas fa-circle-notch fa-spin',  label: 'AI: LINKING',  title: 'Connecting to the local AI backend...' },
-                online:     { icon: 'fas fa-brain',                 label: 'AI: ON',       title: 'AI Assistant is active. Click to disable.' },
-                thinking:   { icon: 'fas fa-stop',                  label: 'STOP',         title: 'AI is generating a response. Click to abort it.' },
-                offline:    { icon: 'fas fa-plug-circle-xmark',     label: 'AI: NO LINK',  title: 'AI is enabled but the local backend is unreachable. Click to disable.' }
-            };
-
-            const modelSelect = document.getElementById('parent-kai-model-select');
-
-            function setState(state) {
-                const cfg = STATES[state] || STATES.off;
-                btn.classList.remove('off', 'connecting', 'online', 'thinking', 'offline');
-                btn.classList.add(state);
-                if (icon) icon.className = cfg.icon;
-                if (label) label.textContent = cfg.label;
-                btn.title = cfg.title;
-                // Can't swap the backend mid-generation.
-                if (modelSelect) modelSelect.disabled = (state === 'thinking');
-            }
-
-            // Reflect whatever provider is already saved, without waiting for the Kai panel to load.
-            if (modelSelect) {
-                try {
-                    const saved = JSON.parse(localStorage.getItem('kai_settings') || '{}');
-                    if (saved.provider) modelSelect.value = saved.provider;
-                } catch (_) {}
-            }
-
-            function attachBridgeHooks(irab) {
-                if (!irab || irab.__killswitchHooked) return;
-                irab.__killswitchHooked = true;
-                const prevStateChange = irab.onStateChange;
-                irab.onStateChange = (state) => {
-                    if (prevStateChange) prevStateChange(state);
-                    const s = String(state || '').toUpperCase();
-                    if (s === 'ONLINE' || s === 'IDLE') setState('online');
-                    else if (s === 'CONNECTING') setState('connecting');
-                    else if (s === 'OFFLINE') setState('offline');
-                    else if (s === 'THINKING') setState('thinking');
-                };
-            }
-
-            // Wrap the bridge lifecycle so the button always reflects reality,
-            // regardless of whether it was toggled from here or from the Kai panel itself.
-            const rawEnsure = window.ensureIrabBridge;
-            window.ensureIrabBridge = function (...args) {
-                const hadBridge = !!window.irab;
-                if (!hadBridge) setState('connecting');
-                const result = rawEnsure ? rawEnsure.apply(this, args) : undefined;
-                attachBridgeHooks(window.irab);
-                // Reusing an already-connected bridge won't re-fire onopen/onStateChange,
-                // so reflect its real current state immediately instead of showing a
-                // "connecting" spinner that would otherwise never resolve.
-                if (hadBridge && window.irab) setState(window.irab.isConnected ? 'online' : 'connecting');
-                return result;
-            };
-
-            function syncState() {
-                const rawAiEnabled = localStorage.getItem('kai_ai_enabled');
-                const isEnabled = rawAiEnabled === 'true' || rawAiEnabled === 'easy';
-                let currentProvider = 'openrouter';
-                try {
-                    currentProvider = JSON.parse(localStorage.getItem('kai_settings') || '{}').provider || 'openrouter';
-                } catch (_) {}
-
-                if (!isEnabled) {
-                    setState('off');
-                } else if (currentProvider !== 'native') {
-                    setState('online');
-                } else if (window.irab) {
-                    attachBridgeHooks(window.irab);
-                    setState(window.irab.isConnected ? 'online' : 'connecting');
-                } else {
-                    setState('connecting');
-                }
-            }
-
-            if (window.KAI) window.KAI.syncStatus = syncState;
-
-            const rawDestroy = window.destroyIrabBridge;
-            window.destroyIrabBridge = function (...args) {
-                if (rawDestroy) rawDestroy.apply(this, args);
-                syncState();
-            };
-
-            syncState();
-        })();
-    </script>
-
-    <script type="module">
-        // Initialize AI Micro for ghost-text and Command Bus (ToolRegistry)
-        import { RedglitchAI } from './ai/redglitch-ai.js?v=7';
-        if (window.RedglitchAIInstance) {
-            window.RedglitchAIInstance.initialize().catch(err => {
-                console.error("❌ AI Brain failed to initialize:", err);
-            });
-        }
-    </script>
+    <script type="module" src="tools-ai-init.js"></script>
 </body>
 </html>

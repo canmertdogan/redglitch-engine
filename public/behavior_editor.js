@@ -1130,7 +1130,7 @@ Created for Redglitch Game Engine
             const v = this.variables[varName];
             const usageCount = v.usedBy.length;
             const exposedBadge = v.exposed ? '<span style="color: var(--accent); font-size: 10px;">[EXPOSED]</span>' : '';
-            const categoryBadge = v.category ? `<span style="color: #888; font-size: 9px;">[${v.category.toUpperCase()}]</span>` : '';
+            const categoryBadge = v.category ? `<span style="color: #888; font-size: 9px;">[${_escapeHtml(String(v.category).toUpperCase())}]</span>` : '';
             
             // Generate presets HTML
             let presetsHTML = '';
@@ -1139,11 +1139,9 @@ Created for Redglitch Game Engine
                 presetsHTML = '<div class="variable-presets" style="margin-top: 5px;">';
                 presetsHTML += '<label style="font-size: 9px; color: #666;">QUICK VALUES:</label><div style="display: flex; gap: 3px; flex-wrap: wrap; margin-top: 2px;">';
                 presets.forEach(preset => {
-                    presetsHTML += `<button onclick="editor.applyPreset('${_escapeHtml(varName)}', '${preset.value}')" 
-                                         class="preset-btn" 
-                                         style="font-size: 9px; padding: 2px 5px; background: #222; border: 1px solid #444; color: #888; cursor: pointer;"
-                                         onmouseover="this.style.borderColor='var(--accent)'; this.style.color='var(--accent)'"
-                                         onmouseout="this.style.borderColor='#444'; this.style.color='#888'">${preset.label}</button>`;
+                    presetsHTML += `<button type="button" data-behavior-action="applyPreset" data-variable-name="${_escapeHtml(varName)}" data-preset-value="${_escapeHtml(preset.value)}"
+                                         class="preset-btn"
+                                         style="font-size: 9px; padding: 2px 5px; background: #222; border: 1px solid #444; color: #888; cursor: pointer;">${_escapeHtml(preset.label)}</button>`;
                 });
                 presetsHTML += '</div></div>';
             }
@@ -1155,15 +1153,15 @@ Created for Redglitch Game Engine
                     <div class="variable-constraints" style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px;">
                         <div class="variable-field" style="margin: 0;">
                             <label style="font-size: 9px;">MIN:</label>
-                            <input type="number" value="${v.min !== null ? v.min : ''}" 
-                                   onchange="editor.updateVariableMin('${_escapeHtml(varName)}', this.value)"
+                            <input type="number" value="${v.min !== null ? _escapeHtml(v.min) : ''}"
+                                   data-behavior-field="min" data-variable-name="${_escapeHtml(varName)}"
                                    placeholder="No limit"
                                    style="font-size: 10px; padding: 2px;">
                         </div>
                         <div class="variable-field" style="margin: 0;">
                             <label style="font-size: 9px;">MAX:</label>
-                            <input type="number" value="${v.max !== null ? v.max : ''}" 
-                                   onchange="editor.updateVariableMax('${_escapeHtml(varName)}', this.value)"
+                            <input type="number" value="${v.max !== null ? _escapeHtml(v.max) : ''}"
+                                   data-behavior-field="max" data-variable-name="${_escapeHtml(varName)}"
                                    placeholder="No limit"
                                    style="font-size: 10px; padding: 2px;">
                         </div>
@@ -1176,7 +1174,7 @@ Created for Redglitch Game Engine
                     <div class="variable-item-header">
                         <div class="variable-name">${_escapeHtml(varName)} ${exposedBadge} ${categoryBadge}</div>
                         <div class="variable-actions">
-                            <button onclick="editor.deleteVariable('${_escapeHtml(varName)}')" title="Delete">
+                            <button type="button" data-behavior-action="deleteVariable" data-variable-name="${_escapeHtml(varName)}" title="Delete">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </div>
@@ -1184,15 +1182,15 @@ Created for Redglitch Game Engine
                     
                     <div class="variable-field">
                         <label>DESCRIPTION:</label>
-                        <input type="text" value="${_escapeHtml(v.description || '')}" 
-                               onchange="editor.updateVariableDescription('${_escapeHtml(varName)}', this.value)"
+                        <input type="text" value="${_escapeHtml(v.description || '')}"
+                               data-behavior-field="description" data-variable-name="${_escapeHtml(varName)}"
                                placeholder="What does this variable do?"
                                style="font-size: 11px;">
                     </div>
                     
                     <div class="variable-field">
                         <label>CATEGORY:</label>
-                        <select onchange="editor.updateVariableCategory('${_escapeHtml(varName)}', this.value)">
+                        <select data-behavior-field="category" data-variable-name="${_escapeHtml(varName)}">
                             ${this.variableCategories.map(cat => 
                                 `                                 <option value="${_escapeHtml(cat)}" ${v.category === cat ? 'selected' : ''}>${_escapeHtml(cat)}</option>`
                             ).join('')}
@@ -1201,7 +1199,7 @@ Created for Redglitch Game Engine
                     
                     <div class="variable-field">
                         <label>TYPE:</label>
-                        <select onchange="editor.updateVariableType('${_escapeHtml(varName)}', this.value)">
+                        <select data-behavior-field="type" data-variable-name="${_escapeHtml(varName)}">
                             <option value="string" ${v.type === 'string' ? 'selected' : ''}>String</option>
                             <option value="number" ${v.type === 'number' ? 'selected' : ''}>Number</option>
                             <option value="boolean" ${v.type === 'boolean' ? 'selected' : ''}>Boolean</option>
@@ -1213,29 +1211,67 @@ Created for Redglitch Game Engine
                     
                     <div class="variable-field">
                         <label>INITIAL VALUE:</label>
-                        <input type="text" value="${_escapeHtml(v.initialValue)}" 
-                               onchange="editor.updateVariableValue('${_escapeHtml(varName)}', this.value)"
-                               placeholder="${v.type}">
+                        <input type="text" value="${_escapeHtml(v.initialValue)}"
+                               data-behavior-field="value" data-variable-name="${_escapeHtml(varName)}"
+                               placeholder="${_escapeHtml(v.type || '')}">
                     </div>
                     
                     ${presetsHTML}
                     
                     <div class="variable-exposed">
-                        <input type="checkbox" id="exposed-${_escapeHtml(varName)}" 
+                        <input type="checkbox" id="exposed-${_escapeHtml(varName)}"
                                ${v.exposed ? 'checked' : ''}
-                               onchange="editor.toggleVariableExposed('${_escapeHtml(varName)}'); editor.renderVariablesList();">
+                               data-behavior-field="exposed" data-variable-name="${_escapeHtml(varName)}">
                         <label for="exposed-${_escapeHtml(varName)}">Exposed (per-NPC configurable)</label>
                     </div>
                     
                     <div class="variable-usage">
                         Used by ${usageCount} node${usageCount !== 1 ? 's' : ''}
-                        ${usageCount > 0 ? `<button onclick="editor.jumpToVariableNode('${_escapeHtml(v.usedBy[0])}')" style="background: none; border: none; color: var(--accent); cursor: pointer; font-size: 10px;">[JUMP]</button>` : ''}
+                        ${usageCount > 0 ? `<button type="button" data-behavior-action="jumpToVariableNode" data-node-id="${_escapeHtml(v.usedBy[0])}" style="background: none; border: none; color: var(--accent); cursor: pointer; font-size: 10px;">[JUMP]</button>` : ''}
                     </div>
                 </div>
             `;
         });
         
         container.innerHTML = html;
+
+        // Generated controls carry data attributes only; values are read from
+        // the DOM at event time, so variable names/preset values can never
+        // break out of an inline handler (CSP + injection hardening).
+        container.querySelectorAll('[data-behavior-field]').forEach((fieldEl) => {
+            fieldEl.addEventListener('change', (e) => {
+                const varName = e.currentTarget.dataset.variableName;
+                const field = e.currentTarget.dataset.behaviorField;
+                if (field === 'min') this.updateVariableMin(varName, e.currentTarget.value);
+                else if (field === 'max') this.updateVariableMax(varName, e.currentTarget.value);
+                else if (field === 'description') this.updateVariableDescription(varName, e.currentTarget.value);
+                else if (field === 'category') this.updateVariableCategory(varName, e.currentTarget.value);
+                else if (field === 'type') this.updateVariableType(varName, e.currentTarget.value);
+                else if (field === 'value') this.updateVariableValue(varName, e.currentTarget.value);
+                else if (field === 'exposed') {
+                    this.toggleVariableExposed(varName);
+                    this.renderVariablesList();
+                }
+            });
+        });
+        container.querySelectorAll('[data-behavior-action]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const action = button.dataset.behaviorAction;
+                if (action === 'applyPreset') this.applyPreset(button.dataset.variableName, button.dataset.presetValue);
+                else if (action === 'deleteVariable') this.deleteVariable(button.dataset.variableName);
+                else if (action === 'jumpToVariableNode') this.jumpToVariableNode(button.dataset.nodeId);
+            });
+        });
+        container.querySelectorAll('.preset-btn').forEach((button) => {
+            button.addEventListener('mouseenter', () => {
+                button.style.borderColor = 'var(--accent)';
+                button.style.color = 'var(--accent)';
+            });
+            button.addEventListener('mouseleave', () => {
+                button.style.borderColor = '#444';
+                button.style.color = '#888';
+            });
+        });
     }
     
     // ============================================
@@ -1379,7 +1415,7 @@ Created for Redglitch Game Engine
             const isLast = index === this.navigationStack.length - 1;
             const classes = isLast ? 'breadcrumb-item active' : 'breadcrumb-item';
             
-            html += `<span class="${classes}" onclick="editor.navigateToLevel(${index})">${_escapeHtml(level.name)}</span>`;
+            html += `<span class="${classes}" data-behavior-level="${index}">${_escapeHtml(level.name)}</span>`;
             
             if (!isLast) {
                 html += '<span class="breadcrumb-separator">></span>';
@@ -1387,6 +1423,9 @@ Created for Redglitch Game Engine
         });
         
         breadcrumbContent.innerHTML = html;
+        breadcrumbContent.querySelectorAll('[data-behavior-level]').forEach((item) => {
+            item.addEventListener('click', () => this.navigateToLevel(Number(item.dataset.behaviorLevel)));
+        });
     }
     
     hideBreadcrumbs() {
@@ -1752,7 +1791,7 @@ Created for Redglitch Game Engine
         content.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <h3 style="color: var(--accent); margin: 0;">GENERATED CODE</h3>
-                <button onclick="this.closest('.modal').remove()" 
+                <button type="button" class="view-code-close"
                         style="background: #222; border: 1px solid #444; color: #aaa; padding: 6px 12px; cursor: pointer;">
                     [CLOSE]
                 </button>
@@ -1762,6 +1801,7 @@ Created for Redglitch Game Engine
         
         modal.className = 'modal';
         modal.appendChild(content);
+        content.querySelector('.view-code-close')?.addEventListener('click', () => modal.remove());
         document.body.appendChild(modal);
         
         // Close on background click
@@ -2191,9 +2231,10 @@ Created for Redglitch Game Engine
         const header = document.createElement('div');
         header.className = 'comment-header';
         header.innerHTML = `
-            <div class="comment-type">${comment.type}</div>
-            <div class="comment-close" onclick="editor.deleteComment(${_jsArg(comment.id)})">✕</div>
+            <div class="comment-type">${_escapeHtml(comment.type)}</div>
+            <div class="comment-close">✕</div>
         `;
+        header.querySelector('.comment-close').addEventListener('click', () => this.deleteComment(comment.id));
         
         // Make header draggable
         header.onmousedown = (e) => {
@@ -2261,25 +2302,28 @@ Created for Redglitch Game Engine
         menu.className = 'context-menu comment-context-menu visible';
         menu.style.left = e.clientX + 'px';
         menu.style.top = e.clientY + 'px';
-        const idArg = _jsArg(commentId);
         menu.innerHTML = `
-            <div class="ctx-item" onclick="editor.changeCommentType(${idArg}, 'note')">
+            <div class="ctx-item" data-comment-type="note">
                 <i class="fas fa-sticky-note"></i> NOTE (Yellow)
             </div>
-            <div class="ctx-item" onclick="editor.changeCommentType(${idArg}, 'warning')">
+            <div class="ctx-item" data-comment-type="warning">
                 <i class="fas fa-exclamation-triangle"></i> WARNING (Red)
             </div>
-            <div class="ctx-item" onclick="editor.changeCommentType(${idArg}, 'todo')">
+            <div class="ctx-item" data-comment-type="todo">
                 <i class="fas fa-check-circle"></i> TODO (Green)
             </div>
-            <div class="ctx-item" onclick="editor.changeCommentType(${idArg}, 'info')">
+            <div class="ctx-item" data-comment-type="info">
                 <i class="fas fa-info-circle"></i> INFO (Blue)
             </div>
             <div class="ctx-separator"></div>
-            <div class="ctx-item" onclick="editor.deleteComment(${idArg})">
+            <div class="ctx-item" data-comment-delete="true">
                 <i class="fas fa-trash"></i> DELETE
             </div>
         `;
+        menu.querySelectorAll('[data-comment-type]').forEach((item) => {
+            item.addEventListener('click', () => this.changeCommentType(commentId, item.dataset.commentType));
+        });
+        menu.querySelector('[data-comment-delete]')?.addEventListener('click', () => this.deleteComment(commentId));
         
         document.body.appendChild(menu);
         
@@ -3478,3 +3522,73 @@ const BRAIN_LIB = {
 
 window.editor = new BrainArchitect();
 window.save = (options) => window.editor.save(options);
+
+// --- CSP Wave-2: delegated actions (formerly inline on* handlers) ---
+(function installCspDelegator() {
+    const SPECIALS = {
+        goTools: () => { window.location.href = 'tools.html'; },
+        goDashboard: () => { window.location.href = 'dashboard.html'; },
+        clickFileInput: () => document.getElementById('file-input')?.click(),
+    };
+    // Wave-2 batch B specials (no-op when host page lacks the feature)
+    const BATCH_SPECIALS = {
+        clickUpload: () => document.getElementById('upload')?.click(),
+        toggleCollision: () => { if (window.editor) { window.editor.showCollision = !window.editor.showCollision; document.querySelector('[data-action^="call:toggleCollision"]')?.classList.toggle('active', window.editor.showCollision); window.editor.render?.(); } },
+        openMonacoSite: () => window.open('https://microsoft.github.io/monaco-editor/', '_blank'),
+        factoryResetPrefs: () => { if (confirm('Reset all prefs?')) localStorage.removeItem('redglitch_prefs'); location.reload(); },
+        reloadLocation: () => location.reload(),
+    };
+    Object.assign(SPECIALS, BATCH_SPECIALS);
+    [0,1,2,3,4,8,9,10].forEach(n => { SPECIALS['setCollisionType_' + n] = () => { if (window.editor) { window.editor.selectedCollisionType = n; window.editor.updateCollisionUI?.(); } }; });
+    function resolveFn(name) {
+        if (name.startsWith('window.')) return window[name.slice(7)];
+        if (name.includes('.')) return name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), window);
+        return window[name];
+    }
+    function exprVal(expr, el, event) {
+        if (expr === 'this.value') return el.value;
+        if (expr === 'this.checked') return el.checked;
+        if (expr === 'this') return el;
+        if (expr === 'event') return event;
+        if (expr === 'this.valueEqTrue') return el.value === 'true';
+        if (expr.startsWith('parseInt:')) return parseInt(exprVal(expr.slice(9), el, event), 10);
+        return undefined;
+    }
+    function resolveCall(spec, el, event) {
+        const bar = spec.indexOf('|');
+        const fnName = bar >= 0 ? spec.slice(0, bar) : spec;
+        const mod = bar >= 0 ? spec.slice(bar + 1) : null;
+        let args = [];
+        if (el.dataset.args) {
+            try { args = JSON.parse(el.dataset.args).map(a => (a && typeof a === 'object' && '__expr__' in a) ? exprVal(a.__expr__, el, event) : a); }
+            catch (err) { console.warn('[CSP] bad data-args', err); return; }
+        } else if (el.dataset.arg !== undefined) {
+            args = [/^-?\d+(\.\d+)?$/.test(el.dataset.arg) ? Number(el.dataset.arg) : el.dataset.arg];
+        }
+        if (mod && mod.startsWith('then:')) {
+            const first = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof first === 'function') first(...args);
+            const second = resolveFn(mod.slice(5));
+            if (typeof second === 'function') second();
+            return;
+        }
+        if (mod === 'thenClose') {
+            const fn = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof fn === 'function') fn(...args);
+            if (typeof window.closeAllDropdowns === 'function') window.closeAllDropdowns();
+            return;
+        }
+        if (mod && mod !== 'args') args = [exprVal(mod, el, event)];
+        const fn = SPECIALS[fnName] || resolveFn(fnName);
+        if (typeof fn !== 'function') { console.warn('[CSP] handler not found:', fnName); return; }
+        fn(...args);
+    }
+    ['click', 'change', 'input', 'keyup'].forEach((evName) => {
+        document.addEventListener(evName, (e) => {
+            const el = e.target.closest && e.target.closest('[data-action^="call:"]');
+            if (!el) return;
+            if (el.dataset.cspEvent && el.dataset.cspEvent !== 'on' + evName) return;
+            resolveCall(el.dataset.action.slice(5), el, e);
+        });
+    });
+})();

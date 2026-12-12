@@ -140,7 +140,7 @@ router.post('/write', async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error(`[IDE:Write] Error: ${err.message}`);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Failed to write file' });
     }
 });
 
@@ -179,7 +179,7 @@ router.post('/delete', async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error(`[IDE:Delete] Error: ${err.message}`);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Failed to delete file' });
     }
 });
 
@@ -334,7 +334,11 @@ router.get('/tree', async (req, res) => {
             });
         }
 
-        const payload = state.truncated ? { tree, truncated: true } : tree;
+        // Always return the documented envelope {tree, truncated}. The bare
+        // array when untruncated made the contract shape depend on entry
+        // counts (clean CI checkouts truncated where a dev tree did not);
+        // every consumer already accepts both shapes.
+        const payload = { tree, truncated: state.truncated };
         _treeCache.set(cacheKey, { ts: Date.now(), payload });
         res.json(payload);
     } catch (err) {
@@ -357,12 +361,18 @@ router.get('/search', async (req, res) => {
         const results = [];
         const MAX_FILES_SCANNED = 2000;
         const MAX_DEPTH = 6;
+        // FINDING-12: wall-clock deadline so a huge/slow tree cannot pin the
+        // handler indefinitely (file/depth caps alone bound count, not time).
+        const SEARCH_DEADLINE_MS = 10000;
+        const deadline = Date.now() + SEARCH_DEADLINE_MS;
         const state = { scanned: 0, stopped: false };
         async function search(dir, rel = '', isEngine = false, depth = 0) {
             if (state.stopped || depth > MAX_DEPTH) return;
+            if (Date.now() > deadline) { state.stopped = true; state.timedOut = true; return; }
             const entries = await fs.readdir(dir, { withFileTypes: true });
             for (const e of entries) {
                 if (state.stopped) break;
+                if (Date.now() > deadline) { state.stopped = true; state.timedOut = true; break; }
                 if (state.scanned >= MAX_FILES_SCANNED) { state.stopped = true; break; }
                 if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === 'dist' || e.name === 'builds') continue;
                 if (e.isSymbolicLink()) continue;
@@ -413,6 +423,7 @@ router.get('/search', async (req, res) => {
             await search(engineRoot, '', true);
         }
 
+        if (state.timedOut) res.set('X-Search-Truncated', 'timeout');
         res.json(results);
     } catch (err) {
         console.error('[IDE:Search] Error:', err);
@@ -454,7 +465,7 @@ router.post('/terminal', async (req, res) => {
                 }));
                 return res.json({ stdout: list, stderr: '' });
             } catch (e) {
-                return res.json({ stdout: [], stderr: e.message });
+                console.error('[IDE:Terminal] ls failed:', e); return res.json({ stdout: [], stderr: 'Failed to list directory' });
             }
         }
 

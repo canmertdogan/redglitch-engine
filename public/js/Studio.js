@@ -522,20 +522,32 @@ function openWindow(tool) {
         const iframeSrc = buildToolIframeUrl(tool);
 
         win.innerHTML = `
-            <div class="window-title" 
-                 onmousedown="startDrag(event, '${_escapeHtml(winId)}')"
-                 ondblclick="toggleMaximize('${_escapeHtml(winId)}')">
+            <div class="window-title" data-win-title>
                 <div><i class="fas ${_escapeHtml(tool.icon)}"></i> ${_escapeHtml(tool.title.toLowerCase())}</div>
                 <div class="window-controls">
-                    <div class="window-btn" onclick="minimizeWindow('${_escapeHtml(winId)}')">_</div>
-                    <div class="window-btn" onclick="toggleMaximize('${_escapeHtml(winId)}')">□</div>
-                    <div class="window-btn close" onclick="closeWindow('${_escapeHtml(winId)}')">×</div>
+                    <div class="window-btn" data-win-action="minimize">_</div>
+                    <div class="window-btn" data-win-action="maximize">□</div>
+                    <div class="window-btn close" data-win-action="close">×</div>
                 </div>
             </div>
             <div class="window-content">
                 <iframe id="frame-${_escapeHtml(tool.id)}" src="${_escapeHtml(iframeSrc)}"></iframe>
             </div>
         `;
+        // CSP Wave-2: delegated window chrome (no inline handlers).
+        const titleEl = win.querySelector('[data-win-title]');
+        if (titleEl) {
+            titleEl.addEventListener('mousedown', (e) => startDrag(e, winId));
+            titleEl.addEventListener('dblclick', () => toggleMaximize(winId));
+        }
+        win.querySelectorAll('[data-win-action]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const a = btn.dataset.winAction;
+                if (a === 'minimize') minimizeWindow(winId);
+                else if (a === 'maximize') toggleMaximize(winId);
+                else if (a === 'close') closeWindow(winId);
+            });
+        });
         win.onmousedown = () => focusWindow(winId);
         
         const container = document.getElementById('workspace-canvas') || document.getElementById('workspace');
@@ -1642,7 +1654,7 @@ function runBuildStream(target, projName) {
 async function bwStartBuild() {
     bwShowStep(2);
     bwAbortRequested = false;
-    document.getElementById('bw-footer').innerHTML = `<button class="bw-btn bw-btn-danger" onclick="closeBuildWizard()">ABORT</button>`;
+    document.getElementById('bw-footer').innerHTML = `<button class="bw-btn bw-btn-danger" data-action="call:closeBuildWizard">ABORT</button>`;
     const log = document.getElementById('bw-log');
     log.innerHTML = '';
     document.getElementById('bw-progress').style.width = '0%';
@@ -1699,8 +1711,8 @@ function bwShowResult(success, outputPath) {
     document.getElementById('bw-result-title').innerText = success ? 'BUILD COMPLETE' : 'BUILD FAILED';
     document.getElementById('bw-result-path').innerText = outputPath || 'See log';
     document.getElementById('bw-footer').innerHTML = success
-        ? `<button class="bw-btn bw-btn-cancel" onclick="closeBuildWizard()">CLOSE</button><button class="bw-btn bw-btn-primary" onclick="closeBuildWizard(); showStatusMessage('Build complete!')">DONE</button>`
-        : `<button class="bw-btn bw-btn-cancel" onclick="bwShowStep(2)">SEE LOG</button><button class="bw-btn bw-btn-primary" onclick="bwStartBuild()">RETRY</button>`;
+        ? `<button class="bw-btn bw-btn-cancel" data-action="call:closeBuildWizard">CLOSE</button><button class="bw-btn bw-btn-primary" data-action="call:bwDoneSuccess">DONE</button>`
+        : `<button class="bw-btn bw-btn-cancel" data-action="call:bwShowStep" data-arg="2">SEE LOG</button><button class="bw-btn bw-btn-primary" data-action="call:bwStartBuild">RETRY</button>`;
 }
 
 function openBuildWizard(target) {
@@ -1710,7 +1722,7 @@ function openBuildWizard(target) {
     const labelMap = { windows:'WINDOWS', macos:'MACOS', android:'ANDROID', ios:'IOS', web:'WEB', electron:'ELECTRON', all:'ALL CI' };
     document.getElementById('bw-target-label').innerText = labelMap[bwTarget] || bwTarget.toUpperCase();
     bwShowStep(1);
-    document.getElementById('bw-footer').innerHTML = `<button class="bw-btn bw-btn-cancel" onclick="closeBuildWizard()">CANCEL</button><button class="bw-btn bw-btn-primary" id="bw-btn-start" onclick="bwStartBuild()">START BUILD</button>`;
+    document.getElementById('bw-footer').innerHTML = `<button class="bw-btn bw-btn-cancel" data-action="call:closeBuildWizard">CANCEL</button><button class="bw-btn bw-btn-primary" id="bw-btn-start" data-action="call:bwStartBuild">START BUILD</button>`;
     document.getElementById('build-wizard').style.display = 'flex';
 }
 
@@ -1893,11 +1905,10 @@ function updateLiveStateUI(data) {
                 row.style.borderRadius = '2px';
                 
                 const safeKey = _escapeHtml(k);
-                const safeArg = JSON.stringify(k).replace(/"/g, '&quot;');
                 row.innerHTML = `
                     <span style="font-family:VT323; font-size:16px; color:#aaa;">${safeKey}</span>
-                    <input type="number" value="${_escapeHtml(v)}" style="width:60px; background:#111; color:var(--accent); border:1px solid #333; font-family:VT323; font-size:16px; text-align:right;" 
-                        onchange="patchCampaignVariable(${safeArg}, this.value)">
+                    <input type="number" value="${_escapeHtml(v)}" style="width:60px; background:#111; color:var(--accent); border:1px solid #333; font-family:VT323; font-size:16px; text-align:right;"
+                        data-csp-event="onchange" data-action="call:patchCampaignVariable|argExpr:this.value" data-arg="${safeKey}">
                 `;
                 varList.appendChild(row);
             }
@@ -1919,10 +1930,9 @@ function updateLiveStateUI(data) {
                 row.style.borderRadius = '2px';
                 
                 const safeKey = _escapeHtml(k);
-                const safeArg = JSON.stringify(k).replace(/"/g, '&quot;');
                 row.innerHTML = `
                     <span style="font-family:VT323; font-size:16px; color:#aaa;">${safeKey}</span>
-                    <input type="checkbox" ${v ? 'checked' : ''} onchange="patchCampaignFlag(${safeArg}, this.checked)">
+                    <input type="checkbox" ${v ? 'checked' : ''} data-csp-event="onchange" data-action="call:patchCampaignFlag|argExpr:this.checked" data-arg="${safeKey}">
                 `;
                 flagList.appendChild(row);
             }
@@ -1955,6 +1965,10 @@ window.patchCampaignFlag = function(key, val) {
 window.refreshCampaignState = refreshCampaignState;
 window.takeCampaignSnapshot = takeCampaignSnapshot;
 window.restoreCampaignSnapshot = restoreCampaignSnapshot;
+window.bwShowStep = bwShowStep;
+window.bwDoneSuccess = function () { closeBuildWizard(); showStatusMessage('Build complete!'); };
+window.toggleDropdown = toggleDropdown;
+window.closeAllDropdowns = closeAllDropdowns;
 
 // Listen for updates from CampaignController
 if (typeof window !== 'undefined') {

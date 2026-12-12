@@ -100,13 +100,15 @@ class Track {
             ? Math.min(durationSec, remaining)
             : remaining;
 
+        const safeStart = Number.isFinite(startTime) ? startTime : (this.ctx.currentTime ?? 0);
+
         const source = this.ctx.createBufferSource();
         source.buffer = clip.buffer;
-        
+
         // Connect to mixer
         source.connect(this.mixerChannel.input);
-        
-        source.start(startTime, safeOffset, safeDuration);
+
+        source.start(safeStart, safeOffset, safeDuration);
         return source;
     }
     

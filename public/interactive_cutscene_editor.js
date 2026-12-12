@@ -695,8 +695,8 @@ class InteractiveCutsceneEditor {
         header.innerHTML = `
             <div class="list-icon" style="background: ${trackColor};"></div>
             <div>
-                <div style="font-weight: bold; text-transform: uppercase;">${track.name || `${track.type} ${index + 1}`}</div>
-                <div style="font-size: 0.8rem; color: #666; text-transform: uppercase;">${track.type}</div>
+                <div style="font-weight: bold; text-transform: uppercase;">${_escapeHtmlCutscene(track.name || `${track.type} ${index + 1}`)}</div>
+                <div style="font-size: 0.8rem; color: #666; text-transform: uppercase;">${_escapeHtmlCutscene(track.type)}</div>
             </div>
         `;
         
@@ -822,11 +822,12 @@ class InteractiveCutsceneEditor {
                 <h4><i class="fas fa-key"></i> Keyframe Properties</h4>
                 <div class="form-group">
                     <label class="form-label">Time (seconds)</label>
-                    <input type="number" class="form-input" value="${keyframe.time}" 
-                           onchange="editor.updateKeyframeProperty('time', parseFloat(this.value))">
+                    <input type="number" class="form-input" value="${_escapeHtmlCutscene(keyframe.time)}"
+                           data-kf-prop="time" data-kf-kind="float">
                 </div>
                 ${this.generatePropertiesUI(keyframe, track.type)}
             `;
+            this._bindInspectorProps(inspector);
         } else if (this.playback.selectedTrack !== null) {
             // Show track properties
             const track = this.getSelectedTrack();
@@ -836,13 +837,13 @@ class InteractiveCutsceneEditor {
                 <h4><i class="fas fa-cog"></i> Track Properties</h4>
                 <div class="form-group">
                     <label class="form-label">Name</label>
-                    <input type="text" class="form-input" value="${track.name || ''}" 
-                           onchange="editor.updateTrackProperty('name', this.value)">
+                    <input type="text" class="form-input" value="${_escapeHtmlCutscene(track.name || '')}"
+                           data-track-prop="name">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Type</label>
-                    <select class="form-select" value="${track.type}" 
-                            onchange="editor.updateTrackProperty('type', this.value)">
+                    <select class="form-select" value="${_escapeHtmlCutscene(track.type)}"
+                            data-track-prop="type">
                         <option value="actor">Actor</option>
                         <option value="interaction">Interaction</option>
                         <option value="audio">Audio</option>
@@ -850,10 +851,11 @@ class InteractiveCutsceneEditor {
                 </div>
                 <div class="form-group">
                     <label class="form-label">Visible</label>
-                    <input type="checkbox" ${track.visible ? 'checked' : ''} 
-                           onchange="editor.updateTrackProperty('visible', this.checked)">
+                    <input type="checkbox" ${track.visible ? 'checked' : ''}
+                           data-track-prop="visible">
                 </div>
             `;
+            this._bindInspectorProps(inspector);
         } else if (this.selectedCharacter) {
             // Show character movement controls
             const character = this.selectedCharacter;
@@ -862,49 +864,49 @@ class InteractiveCutsceneEditor {
             inspector.innerHTML = `
                 <h4><i class="fas fa-user"></i> Character Movement</h4>
                 <div class="character-info">
-                    <h5><i class="fas fa-star"></i> ${character.name}</h5>
-                    <p>Track: ${character.track.name}</p>
+                    <h5><i class="fas fa-star"></i> ${_escapeHtmlCutscene(character.name)}</h5>
+                    <p>Track: ${_escapeHtmlCutscene(character.track.name)}</p>
                 </div>
                 <div class="form-group">
                     <label class="form-label">X Position</label>
-                    <input type="number" class="form-input" value="${position.x || 200}" 
-                           onchange="editor.updateCharacterPosition('x', parseFloat(this.value))">
+                    <input type="number" class="form-input" value="${_escapeHtmlCutscene(position.x || 200)}"
+                           data-char-prop="x">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Y Position</label>
-                    <input type="number" class="form-input" value="${position.y || 200}" 
-                           onchange="editor.updateCharacterPosition('y', parseFloat(this.value))">
+                    <input type="number" class="form-input" value="${_escapeHtmlCutscene(position.y || 200)}"
+                           data-char-prop="y">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Scale</label>
-                    <input type="number" class="form-input" value="${position.scale || 1}" step="0.1" min="0.1" max="3"
-                           onchange="editor.updateCharacterPosition('scale', parseFloat(this.value))">
+                    <input type="number" class="form-input" value="${_escapeHtmlCutscene(position.scale || 1)}" step="0.1" min="0.1" max="3"
+                           data-char-prop="scale">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Opacity</label>
-                    <input type="number" class="form-input" value="${position.opacity || 1}" step="0.1" min="0" max="1"
-                           onchange="editor.updateCharacterPosition('opacity', parseFloat(this.value))">
+                    <input type="number" class="form-input" value="${_escapeHtmlCutscene(position.opacity || 1)}" step="0.1" min="0" max="1"
+                           data-char-prop="opacity">
                 </div>
                 <div class="form-group">
-                    <button class="form-btn" onclick="editor.createKeyframeAtCurrentTime()">
+                    <button type="button" class="form-btn" data-char-action="createKeyframeAtCurrentTime">
                         <i class="fas fa-key"></i> Create Movement Keyframe
                     </button>
                 </div>
                 <div class="movement-presets">
                     <h5>Quick Movements</h5>
-                    <button class="preset-btn" onclick="editor.moveCharacterToPreset('center')">Center</button>
-                    <button class="preset-btn" onclick="editor.moveCharacterToPreset('left')">Left</button>
-                    <button class="preset-btn" onclick="editor.moveCharacterToPreset('right')">Right</button>
+                    <button type="button" class="preset-btn" data-char-preset="center">Center</button>
+                    <button type="button" class="preset-btn" data-char-preset="left">Left</button>
+                    <button type="button" class="preset-btn" data-char-preset="right">Right</button>
                 </div>
                 <div class="movement-tools">
                     <h5>Movement Tools</h5>
-                    <button class="form-btn" onclick="editor.addMovementPath()">
+                    <button type="button" class="form-btn" data-char-action="addMovementPath">
                         <i class="fas fa-route"></i> Add Movement Path
                     </button>
-                    <button class="form-btn" onclick="editor.copyMovementKeyframe()">
+                    <button type="button" class="form-btn" data-char-action="copyMovementKeyframe">
                         <i class="fas fa-copy"></i> Copy Keyframe
                     </button>
-                    <button class="form-btn" onclick="editor.deleteMovementKeyframe()">
+                    <button type="button" class="form-btn" data-char-action="deleteMovementKeyframe">
                         <i class="fas fa-trash"></i> Delete Keyframe
                     </button>
                 </div>
@@ -912,7 +914,7 @@ class InteractiveCutsceneEditor {
                     <h5>Animation Settings</h5>
                     <div class="form-group">
                         <label class="form-label">Easing Type</label>
-                        <select class="form-select" onchange="editor.updateMovementEasing(this.value)">
+                        <select class="form-select" data-char-prop="easing">
                             <option value="linear">Linear</option>
                             <option value="ease-in">Ease In</option>
                             <option value="ease-out">Ease Out</option>
@@ -922,41 +924,43 @@ class InteractiveCutsceneEditor {
                     </div>
                     <div class="form-group">
                         <label class="form-label">Movement Speed</label>
-                        <input type="range" class="form-range" min="0.1" max="3" step="0.1" value="1" 
-                               onchange="editor.updateMovementSpeed(parseFloat(this.value))">
+                        <input type="range" class="form-range" min="0.1" max="3" step="0.1" value="1"
+                               data-char-prop="speed">
                         <span class="range-value">1x</span>
                     </div>
                 </div>
             `;
+            this._bindInspectorProps(inspector);
         } else {
             // Show cutscene properties with demo info
             inspector.innerHTML = `
                 <h4><i class="fas fa-film"></i> Cutscene Properties</h4>
                 <div class="demo-info">
-                    <h5><i class="fas fa-star"></i> DEMO: "${this.data.name}"</h5>
-                    <p>${this.data.description}</p>
+                    <h5><i class="fas fa-star"></i> DEMO: "${_escapeHtmlCutscene(this.data.name)}"</h5>
+                    <p>${_escapeHtmlCutscene(this.data.description || '')}</p>
                     <div class="demo-stats">
-                        <span><i class="fas fa-clock"></i> ${this.getActiveDuration()}s</span>
-                        <span><i class="fas fa-code-branch"></i> ${this.data.branches ? Object.keys(this.data.branches).length : 0} branches</span>
-                        <span><i class="fas fa-list"></i> ${this.data.variables ? Object.keys(this.data.variables).length : 0} variables</span>
+                        <span><i class="fas fa-clock"></i> ${_escapeHtmlCutscene(this.getActiveDuration())}s</span>
+                        <span><i class="fas fa-code-branch"></i> ${_escapeHtmlCutscene(this.data.branches ? Object.keys(this.data.branches).length : 0)} branches</span>
+                        <span><i class="fas fa-list"></i> ${_escapeHtmlCutscene(this.data.variables ? Object.keys(this.data.variables).length : 0)} variables</span>
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Name</label>
-                    <input type="text" class="form-input" value="${this.data.name}" 
-                           onchange="editor.updateCutsceneProperty('name', this.value)">
+                    <input type="text" class="form-input" value="${_escapeHtmlCutscene(this.data.name)}"
+                           data-cut-prop="name">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Duration (seconds)</label>
-                    <input type="number" class="form-input" value="${this.getActiveDuration()}" 
-                           onchange="editor.updateCutsceneProperty('duration', parseFloat(this.value))">
+                    <input type="number" class="form-input" value="${_escapeHtmlCutscene(this.getActiveDuration())}"
+                           data-cut-prop="duration" data-cut-kind="float">
                 </div>
                 <div class="form-group">
                     <label class="form-label">FPS</label>
-                    <input type="number" class="form-input" value="${this.data.timeline.fps}" 
-                           onchange="editor.updateCutsceneProperty('timeline.fps', parseInt(this.value, 10))">
+                    <input type="number" class="form-input" value="${_escapeHtmlCutscene(this.data.timeline.fps)}"
+                           data-cut-prop="timeline.fps" data-cut-kind="int">
                 </div>
             `;
+            this._bindInspectorProps(inspector);
         }
     }
     
@@ -966,29 +970,29 @@ class InteractiveCutsceneEditor {
                 return `
                     <div class="form-group">
                         <label class="form-label">Sprite</label>
-                        <select class="form-select" onchange="editor.updateKeyframeProperty('properties.sprite', this.value)">
-                            ${Array.from(this.assets.sprites.values()).map(sprite => 
-                                `<option value="${sprite.id}" ${keyframe.properties?.sprite === sprite.id ? 'selected' : ''}>${sprite.name}</option>`
+                        <select class="form-select" data-kf-prop="properties.sprite">
+                            ${Array.from(this.assets.sprites.entries()).map(([spriteId, sprite]) =>
+                                `<option value="${_escapeHtmlCutscene(spriteId)}" ${keyframe.properties?.sprite === spriteId ? 'selected' : ''}>${_escapeHtmlCutscene(sprite.name)}</option>`
                             ).join('')}
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">X Position</label>
-                        <input type="number" class="form-input" value="${keyframe.properties?.x || 0}"
-                               onchange="editor.updateKeyframeProperty('properties.x', parseFloat(this.value))">
+                        <input type="number" class="form-input" value="${_escapeHtmlCutscene(keyframe.properties?.x || 0)}"
+                               data-kf-prop="properties.x" data-kf-kind="float">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Y Position</label>
-                        <input type="number" class="form-input" value="${keyframe.properties?.y || 0}"
-                               onchange="editor.updateKeyframeProperty('properties.y', parseFloat(this.value))">
+                        <input type="number" class="form-input" value="${_escapeHtmlCutscene(keyframe.properties?.y || 0)}"
+                               data-kf-prop="properties.y" data-kf-kind="float">
                     </div>
                 `;
-            
+
             case 'interaction':
                 return `
                     <div class="form-group">
                         <label class="form-label">Interaction Type</label>
-                        <select class="form-select" onchange="editor.updateKeyframeProperty('type', this.value)">
+                        <select class="form-select" data-kf-prop="type">
                             <option value="dialogue" ${keyframe.type === 'dialogue' ? 'selected' : ''}>Dialogue</option>
                             <option value="choice" ${keyframe.type === 'choice' ? 'selected' : ''}>Choice</option>
                             <option value="variable_set" ${keyframe.type === 'variable_set' ? 'selected' : ''}>Set Variable</option>
@@ -997,21 +1001,21 @@ class InteractiveCutsceneEditor {
                     </div>
                     ${keyframe.type === 'dialogue' ? this.generateDialogueUI(keyframe.data) : ''}
                 `;
-            
+
             case 'audio':
                 return `
                     <div class="form-group">
                         <label class="form-label">Audio File</label>
-                        <select class="form-select" onchange="editor.updateKeyframeProperty('properties.file', this.value)">
-                            ${Array.from(this.assets.audio.values()).map(audio => 
-                                `<option value="${audio.id}" ${(keyframe.properties?.file === audio.file || keyframe.properties?.file === audio.id) ? 'selected' : ''}>${audio.name}</option>`
+                        <select class="form-select" data-kf-prop="properties.file">
+                            ${Array.from(this.assets.audio.entries()).map(([audioId, audio]) =>
+                                `<option value="${_escapeHtmlCutscene(audioId)}" ${(keyframe.properties?.file === audio.file || keyframe.properties?.file === audioId) ? 'selected' : ''}>${_escapeHtmlCutscene(audio.name)}</option>`
                             ).join('')}
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Volume</label>
-                        <input type="range" min="0" max="1" step="0.1" value="${keyframe.properties?.volume || 1}"
-                               onchange="editor.updateKeyframeProperty('properties.volume', parseFloat(this.value))">
+                        <input type="range" min="0" max="1" step="0.1" value="${_escapeHtmlCutscene(keyframe.properties?.volume || 1)}"
+                               data-kf-prop="properties.volume" data-kf-kind="float">
                     </div>
                 `;
         }
@@ -1022,27 +1026,72 @@ class InteractiveCutsceneEditor {
         return `
             <div class="form-group">
                 <label class="form-label">Speaker</label>
-                <select class="form-select" onchange="editor.updateKeyframeProperty('data.speaker', this.value)">
-                    ${Array.from(this.assets.characters.values()).map(char => 
-                        `<option value="${char.id}" ${data?.speaker === char.id ? 'selected' : ''}>${char.name}</option>`
+                <select class="form-select" data-kf-prop="data.speaker">
+                    ${Array.from(this.assets.characters.entries()).map(([charId, char]) =>
+                        `<option value="${_escapeHtmlCutscene(charId)}" ${data?.speaker === charId ? 'selected' : ''}>${_escapeHtmlCutscene(char.name)}</option>`
                     ).join('')}
                 </select>
             </div>
             <div class="form-group">
                 <label class="form-label">Text</label>
-                <textarea class="form-input" rows="3" onchange="editor.updateKeyframeProperty('data.text', this.value)">${data?.text || ''}</textarea>
+                <textarea class="form-input" rows="3" data-kf-prop="data.text">${_escapeHtmlCutscene(data?.text || '')}</textarea>
             </div>
             <div class="form-group">
                 <label class="form-label">Text Speed</label>
-                <input type="number" class="form-input" value="${data?.textSpeed ?? 35}" min="1" max="120"
-                       onchange="editor.updateKeyframeProperty('data.textSpeed', parseInt(this.value, 10))">
+                <input type="number" class="form-input" value="${_escapeHtmlCutscene(data?.textSpeed ?? 35)}" min="1" max="120"
+                       data-kf-prop="data.textSpeed" data-kf-kind="int">
             </div>
             <div class="form-group">
                 <label class="form-label">Auto Advance</label>
                 <input type="checkbox" ${data?.autoAdvance ? 'checked' : ''}
-                       onchange="editor.updateKeyframeProperty('data.autoAdvance', this.checked)">
+                       data-kf-prop="data.autoAdvance">
             </div>
         `;
+    }
+
+    // Inspector fields carry data-* prop descriptors only; values are read
+    // from the DOM at event time (no inline handlers, no interpolation).
+    _bindInspectorProps(root) {
+        if (!root) return;
+        const readValue = (el) => {
+            if (el.type === 'checkbox') return el.checked;
+            const kind = el.dataset.kfKind || el.dataset.cutKind || '';
+            if (kind === 'float') return parseFloat(el.value);
+            if (kind === 'int') return parseInt(el.value, 10);
+            return el.value;
+        };
+        root.querySelectorAll('[data-kf-prop]').forEach((el) => {
+            const apply = () => this.updateKeyframeProperty(el.dataset.kfProp, readValue(el));
+            el.addEventListener('change', apply);
+            if (el.tagName === 'TEXTAREA') el.addEventListener('input', apply);
+        });
+        root.querySelectorAll('[data-track-prop]').forEach((el) => {
+            el.addEventListener('change', () =>
+                this.updateTrackProperty(el.dataset.trackProp, el.type === 'checkbox' ? el.checked : el.value));
+        });
+        root.querySelectorAll('[data-cut-prop]').forEach((el) => {
+            el.addEventListener('change', () => this.updateCutsceneProperty(el.dataset.cutProp, readValue(el)));
+        });
+        root.querySelectorAll('[data-char-prop]').forEach((el) => {
+            el.addEventListener('change', () => {
+                const prop = el.dataset.charProp;
+                if (prop === 'easing') this.updateMovementEasing(el.value);
+                else if (prop === 'speed') this.updateMovementSpeed(parseFloat(el.value));
+                else this.updateCharacterPosition(prop, parseFloat(el.value));
+            });
+        });
+        root.querySelectorAll('[data-char-preset]').forEach((btn) => {
+            btn.addEventListener('click', () => this.moveCharacterToPreset(btn.dataset.charPreset));
+        });
+        root.querySelectorAll('[data-char-action]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const action = btn.dataset.charAction;
+                if (action === 'createKeyframeAtCurrentTime') this.createKeyframeAtCurrentTime();
+                else if (action === 'addMovementPath') this.addMovementPath();
+                else if (action === 'copyMovementKeyframe') this.copyMovementKeyframe();
+                else if (action === 'deleteMovementKeyframe') this.deleteMovementKeyframe();
+            });
+        });
     }
     
     renderCanvasPreview() {
@@ -1726,7 +1775,12 @@ class InteractiveCutsceneEditor {
         document.getElementById('play-icon').className = 'fas fa-pause';
         
         if (this.engine && !this.engine.active) {
-            this.engine.loadCutscene(this.data).then(() => { this.engine.play(); }).catch(e => console.warn('[Cutscene] engine load failed', e));
+            this.engine.loadCutscene(this.data).then(() => { this.engine.play(); }).catch(e => {
+                console.warn('[Cutscene] engine load failed', e);
+                // Don't stay stuck in PLAYING when the engine failed to load.
+                this.pause();
+                this.updateStatus('ENGINE LOAD FAILED');
+            });
         }
         this.updateStatus("PLAYING CUTSCENE");
         this.animationLoop();
@@ -2263,9 +2317,9 @@ class InteractiveCutsceneEditor {
         });
         
         if (this.currentTool === 'select') {
-            document.querySelector('.tool-btn[onclick="selectTool()"]')?.classList.add('active');
+            document.querySelector('.tool-btn[data-action="call:selectTool"]')?.classList.add('active');
         } else if (this.currentTool === 'move') {
-            document.querySelector('.tool-btn[onclick="moveKeyframe()"]')?.classList.add('active');
+            document.querySelector('.tool-btn[data-action="call:moveKeyframe"]')?.classList.add('active');
         }
         
         // Update canvas cursor
@@ -3042,3 +3096,73 @@ window.onload = () => {
 };
 
 console.log("INTERACTIVE CUTSCENE STUDIO LOADED");
+
+// --- CSP Wave-2: delegated actions (formerly inline on* handlers) ---
+(function installCspDelegator() {
+    const SPECIALS = {
+        goTools: () => { window.location.href = 'tools.html'; },
+        goDashboard: () => { window.location.href = 'dashboard.html'; },
+        clickFileInput: () => document.getElementById('file-input')?.click(),
+    };
+    // Wave-2 batch B specials (no-op when host page lacks the feature)
+    const BATCH_SPECIALS = {
+        clickUpload: () => document.getElementById('upload')?.click(),
+        toggleCollision: () => { if (window.editor) { window.editor.showCollision = !window.editor.showCollision; document.querySelector('[data-action^="call:toggleCollision"]')?.classList.toggle('active', window.editor.showCollision); window.editor.render?.(); } },
+        openMonacoSite: () => window.open('https://microsoft.github.io/monaco-editor/', '_blank'),
+        factoryResetPrefs: () => { if (confirm('Reset all prefs?')) localStorage.removeItem('redglitch_prefs'); location.reload(); },
+        reloadLocation: () => location.reload(),
+    };
+    Object.assign(SPECIALS, BATCH_SPECIALS);
+    [0,1,2,3,4,8,9,10].forEach(n => { SPECIALS['setCollisionType_' + n] = () => { if (window.editor) { window.editor.selectedCollisionType = n; window.editor.updateCollisionUI?.(); } }; });
+    function resolveFn(name) {
+        if (name.startsWith('window.')) return window[name.slice(7)];
+        if (name.includes('.')) return name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), window);
+        return window[name];
+    }
+    function exprVal(expr, el, event) {
+        if (expr === 'this.value') return el.value;
+        if (expr === 'this.checked') return el.checked;
+        if (expr === 'this') return el;
+        if (expr === 'event') return event;
+        if (expr === 'this.valueEqTrue') return el.value === 'true';
+        if (expr.startsWith('parseInt:')) return parseInt(exprVal(expr.slice(9), el, event), 10);
+        return undefined;
+    }
+    function resolveCall(spec, el, event) {
+        const bar = spec.indexOf('|');
+        const fnName = bar >= 0 ? spec.slice(0, bar) : spec;
+        const mod = bar >= 0 ? spec.slice(bar + 1) : null;
+        let args = [];
+        if (el.dataset.args) {
+            try { args = JSON.parse(el.dataset.args).map(a => (a && typeof a === 'object' && '__expr__' in a) ? exprVal(a.__expr__, el, event) : a); }
+            catch (err) { console.warn('[CSP] bad data-args', err); return; }
+        } else if (el.dataset.arg !== undefined) {
+            args = [/^-?\d+(\.\d+)?$/.test(el.dataset.arg) ? Number(el.dataset.arg) : el.dataset.arg];
+        }
+        if (mod && mod.startsWith('then:')) {
+            const first = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof first === 'function') first(...args);
+            const second = resolveFn(mod.slice(5));
+            if (typeof second === 'function') second();
+            return;
+        }
+        if (mod === 'thenClose') {
+            const fn = SPECIALS[fnName] || resolveFn(fnName);
+            if (typeof fn === 'function') fn(...args);
+            if (typeof window.closeAllDropdowns === 'function') window.closeAllDropdowns();
+            return;
+        }
+        if (mod && mod !== 'args') args = [exprVal(mod, el, event)];
+        const fn = SPECIALS[fnName] || resolveFn(fnName);
+        if (typeof fn !== 'function') { console.warn('[CSP] handler not found:', fnName); return; }
+        fn(...args);
+    }
+    ['click', 'change', 'input', 'keyup'].forEach((evName) => {
+        document.addEventListener(evName, (e) => {
+            const el = e.target.closest && e.target.closest('[data-action^="call:"]');
+            if (!el) return;
+            if (el.dataset.cspEvent && el.dataset.cspEvent !== 'on' + evName) return;
+            resolveCall(el.dataset.action.slice(5), el, e);
+        });
+    });
+})();
