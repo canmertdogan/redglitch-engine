@@ -352,7 +352,30 @@ async function main() {
         const r = await auditOne(tool, i);
         stripNoise(r);
         results[i] = r;
-        console.log(classify(r));
+        const verdict = classify(r);
+        console.log(verdict);
+        // Surface the first FAIL inline: in CI the audit JSON is otherwise
+        // invisible (not uploaded), and an environment-level failure mode
+        // (crashed/timedOut/blank/http) must be diagnosable from the log.
+        if (verdict === 'FAIL' && !auditOne._loggedFail) {
+          auditOne._loggedFail = true;
+          console.log(
+            `[smoke] First FAIL detail (${tool.id}): loadOk=${r.loadOk} crashed=${r.crashed} ` +
+            `timedOut=${r.timedOut} mainFrameStatus=${r.mainFrameStatus} ` +
+            `bodyTextLen=${r.bodyTextLen} bodyChildren=${r.bodyChildren} hasRoot=${r.hasRoot} ` +
+            `consoleErrors=${(r.consoleErrors || []).length} failedRequests=${(r.failedRequests || []).length} ` +
+            `httpErrors=${(r.httpErrors || []).length}`
+          );
+          for (const e of (r.consoleErrors || []).slice(0, 5)) {
+            console.log(`[smoke]   console.error: ${e.message} (${e.sourceId || ''}${e.lineNumber ? ':' + e.lineNumber : ''})`);
+          }
+          for (const f of (r.failedRequests || []).slice(0, 5)) {
+            console.log(`[smoke]   request failed: ${f.url} — ${f.error || ''}`);
+          }
+          if (r.rawLog && String(r.rawLog).trim()) {
+            console.log(`[smoke]   child rawLog tail:\n${String(r.rawLog).trim().slice(-2000)}`);
+          }
+        }
       }
     });
     await Promise.all(workers);

@@ -78,6 +78,14 @@ jobs:
       # launch in this environment (vs. 44 identical synthetic FAIL rows).
       - run: xvfb-run -a node_modules/.bin/electron --version --no-sandbox
       - run: xvfb-run -a node scripts/smoke-tools.mjs --ci --verbose
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-audit
+          path: |
+            docs/tools/audit.json
+            docs/tools/AUDIT.md
+          if-no-files-found: ignore
 
   # Python AI backend (FastAPI/llama-cpp). CI installs a lightweight subset
   # (no llama-cpp / sentence-transformers): brain.py, rag.py, and main.py's
