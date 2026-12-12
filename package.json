@@ -109,7 +109,12 @@
       "!.gemini/**/*",
       "!.antigravitycli/**/*",
       "!projects/**/*",
-      "projects/Default Project/**/*"
+      "projects/Default Project/**/*",
+      "!android/**/*",
+      "!ios/**/*",
+      "!.agents/**/*",
+      "!docs/tools/smoke/**/*",
+      "!studio-ui/**/*"
     ],
     "publish": {
       "provider": "github",
