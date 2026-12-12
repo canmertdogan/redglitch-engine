@@ -59,8 +59,14 @@ jobs:
   # requests) stay informational.
   smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       SMOKE_NO_SANDBOX: '1'
+      # Diagnostic escape hatch: set SMOKE_FILTER to a substring (e.g.
+      # "dashboard,shader" is NOT supported — single substring only) or
+      # SMOKE_ELECTRON_ARGS to extra Chromium switches to iterate on a
+      # subset without editing this workflow (see scripts/smoke-tools.mjs).
+      # Unset = full 44-page gate. Remove once the xvfb renderer is fixed.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

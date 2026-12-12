@@ -10,6 +10,10 @@
  *
  * Usage:
  *   node scripts/smoke-tools.mjs [--ci] [--filter=<substr>] [--no-shots] [--verbose]
+ *   Env: SMOKE_FILTER (same as --filter=; lets CI run a diagnostic subset
+ *   without editing the workflow), SMOKE_ELECTRON_ARGS (extra Chromium
+ *   switches for the per-page Electron child, e.g. "--single-process
+ *   --no-zygote"), SMOKE_PAGE_TIMEOUT_MS / SMOKE_PAGE_KILL_MS.
  *
  *   --ci          exit 1 when any *registered* tool fails the smoke check
  *   --filter=foo  only run tools whose id or src contains "foo"
@@ -34,7 +38,7 @@ const flag = {
   ci: args.includes('--ci'),
   noShots: args.includes('--no-shots'),
   verbose: args.includes('--verbose'),
-  filter: (args.find((a) => a.startsWith('--filter=')) || '').split('=')[1] || null,
+  filter: (args.find((a) => a.startsWith('--filter=')) || '').split('=')[1] || process.env.SMOKE_FILTER || null,
 };
 if (args.includes('--help')) {
   console.log('Usage: node scripts/smoke-tools.mjs [--ci] [--filter=<substr>] [--no-shots] [--verbose] [--jobs=N]');
@@ -337,6 +341,11 @@ async function main() {
       // audit.json's rawLog, which CI does not upload as an artifact.
       if ((flag.verbose || flag.ci) && electronLog.trim()) {
         console.log(`\n[smoke] Electron child log (${tool.id}):\n${electronLog.trim().slice(-4000)}\n`);
+      } else if (flag.ci && !auditOne._loggedHang) {
+        // Non-verbose --ci runs otherwise stay silent on hangs (the branch
+        // above needs --verbose); surface the first one's tail regardless.
+        auditOne._loggedHang = true;
+        console.log(`\n[smoke] Electron child log (${tool.id}, first hard-timeout hang):\n${electronLog.trim() ? electronLog.trim().slice(-4000) : '(empty child log)'}\n`);
       }
       return syntheticCrash(tool, why, electronLog);
     };
