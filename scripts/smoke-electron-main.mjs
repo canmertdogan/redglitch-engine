@@ -19,6 +19,12 @@ import path from 'node:path';
 // Headless CI containers lack a user namespace for the Chromium sandbox;
 // opt out only when explicitly requested (SMOKE_NO_SANDBOX=1).
 if (process.env.SMOKE_NO_SANDBOX === '1') app.commandLine.appendSwitch('no-sandbox');
+// This runner only ever runs headless (hidden windows). On xvfb/CI runners
+// the GPU process crashes the renderer during load (ERR_FAILED +
+// render-process-gone on every page); disable GPU compositing here.
+// --disable-dev-shm-usage avoids /dev/shm exhaustion crashes in containers.
+app.commandLine.appendSwitch('disable-gpu');
+app.commandLine.appendSwitch('disable-dev-shm-usage');
 
 // NOTE: do NOT pass --disable-gpu here. With GPU disabled, Chromium's
 // software GL path hangs this page (shader_lab.html / WebGL editors) before
