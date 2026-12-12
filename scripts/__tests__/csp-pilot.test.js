@@ -230,6 +230,7 @@ test('generated dynamic controls do not interpolate values into inline handlers'
         'ai/ui/assistant-panel.js',
         'fps_editor/EntitySpawner.js',
         'platformer3d_editor/BlockTools.js',
+        'interactive_cutscene_editor.js',
     ];
     for (const file of files) {
         const code = fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
