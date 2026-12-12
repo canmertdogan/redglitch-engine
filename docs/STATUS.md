@@ -107,11 +107,35 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
 - Python backend: local `backend/venv` rebuilt on Python 3.11.15 (uv) with
   the CI lightweight dep set; `npm run test:backend` 3 passed and
   `import main` OK; CI backend job is blocking (`continue-on-error` dropped).
-  Remaining: installing the full ML stack (`llama-cpp-python==0.3.2`,
-  `sentence-transformers`) on 3.11 is untested — the pin predates 3.11
-  wheels and may need a source build; Cortex degrades to a clear error
-  without it (`brain.py` lazy import), and `test_basic.py` now patches the
-  concrete `RAGSystem` instead of the `LazyRAG` proxy (pytest 9 teardown).
+  ML stack decision (2026-12-12, evidence-based): `llama-cpp-python==0.3.2`
+  is **sdist-only on PyPI (zero wheels)** — installing it on 3.11 means a
+  native source build, and this machine has no cmake/ninja and no downloaded
+  GGUF model (`backend/models/` holds only an HF lock stub), so a local
+  install+inference check is not feasible here. The pin itself stays: its
+  comment records that 0.3.16 SIGSEGVs on macOS/Apple Silicon on the 2nd real
+  inference call while 0.3.2 does not reproduce it — bumping the pin without
+  a local inference test would trade a known-working build for a known
+  crash. Cortex degrades to a clear error without it (`brain.py` lazy
+  import), and `test_basic.py` now patches the concrete `RAGSystem` instead
+  of the `LazyRAG` proxy (pytest 9 teardown). `sentence-transformers` has
+  modern wheels (latest 6.3.0) but is equally only needed at RAG runtime;
+  leave it out of the lightweight venv until someone runs the full stack.
+- Capacitor sanity (2026-12-12): `npx cap doctor` — iOS OK; Android assets
+  dir missing until first sync. `npx cap sync android` then succeeds
+  (139MB web assets copied to `android/app/src/main/assets/public`, 2
+  plugins detected: filesystem + preferences; all sync output is
+  gitignored, tree stays clean). A full Gradle APK build was not run
+  (needs Android SDK/JDK verification) — still manual artifact QA.
+- Reconciliation (2026-12-12): problems.md §4.8 external `JSON.parse` rows
+  verified guarded in current code (AchievementSystem localStorage parses,
+  EventBus WebSocket parse, DialogueSystem saved-db parse, MaterialSystem
+  guarded parse); §4.10 DAW rows verified closed in `public/daw/`
+  (`Track.js`: UUID clip ids, `getClipDurationBeats` live-BPM conversion,
+  `playAudioClip` buffer-bounds/finite guard, `setInstrument` disconnects
+  the previous output; `MixerChannel.js`: single `_disconnectChain`,
+  reused meter buffer). `setSolo` remains a stored-flag only — solo
+  audibility is engine/mixer-controller territory, tracked as incomplete
+  feature, not a crash risk.
 - Desktop packaging: file-set verified (electron-builder's own `FileMatcher`
   + a real macOS `--dir` build inspected via `@electron/asar`; 17,915 entries,
   560MB `app.asar`). Extracted CSP assets, `server/`, `electron-main.js`,
