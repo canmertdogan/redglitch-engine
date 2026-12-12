@@ -14,7 +14,7 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   `server/routes/__tests__/levels.test.js`, and
   `public/engines/__tests__/shared/LevelFormat.test.js`.
 - Existing suites: `npm run test:ai` (88), `npm run test:server` (102),
-  `npm run test:engines` (511, incl. tracked-level, backend-runner, and
+  `npm run test:engines` (514, incl. tracked-level, backend-runner, and
   CSP-pilot tests), `npm run test:studio` (67), `npm run tools:audit`.
 - Security residuals: shared loopback-origin helper
   (`isAllowedLoopbackOrigin`/`hasLoopbackHost`) used by the mutation guard,
@@ -30,6 +30,15 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
 - Save/logic/ID contracts: authoritative deserialize (no ghost
   equipment/flags/skills), failed quests preserved, Save3D v1/v2→v3
   migration, EntitySystem3D id re-key without `const` reassignment.
+  Logic loop safety (problems.md §4.14): `flow_foreach` capped in both
+  runtimes (`LogicInterpreter` 100k with warning, `VisualScriptEngine`
+  10k); `VisualScriptEngine.dialogue_choice` now chains/restores any
+  previous `onChoice`, resolves `-1` on the 30s timeout and on
+  dialogue-close watch (mirrors `LogicInterpreter`), and `dialogue_wait`
+  gained the same 60s safety timeout — regression tests in
+  `VisualScriptEngine.test.js`. Remaining §4.14 nuance: the two runtimes'
+  loop caps still differ (10k vs 100k) by design; unifying them is a
+  product decision, not a hang risk.
 - TypeScript: `npm run typecheck` (`tsc --noEmit`) passes.
 - CI: Node matrix + `lockstep:check` gate (`--check` exit code);
   `smoke-contracts` job gates API contracts; Python backend job is now

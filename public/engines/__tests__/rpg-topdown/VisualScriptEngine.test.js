@@ -46,6 +46,40 @@ test('VSL update executes evt_tick graphs at a throttled rate', async () => {
   assert.equal(ticks, 1);
 });
 
+test('VSL dialogue_choice chains previous onChoice and restores it', async () => {
+  global.window = global.window || {};
+  global.window.LogicRuntime = class {
+    constructor(g, e) { this.game = g; this.entity = e; }
+    showDialogue() {}
+  };
+  let prevCalls = 0;
+  const prev = () => { prevCalls++; };
+  const ds = { active: true, onChoice: prev };
+  const vsl = new VisualScriptEngine({ player: {}, dialogueSystem: ds });
+  const ctx = { graph: { nodes: [], wires: [] }, node: { id: 'c1', type: 'dialogue_choice', data: { options: 'Yes,No' } }, entity: { id: 'e4' }, memory: {}, depth: 0 };
+  const pending = vsl.nodeRegistry['dialogue_choice'](ctx);
+  assert.notEqual(ds.onChoice, prev);
+  ds.onChoice(1);
+  assert.equal(await pending, 1);
+  assert.equal(prevCalls, 1);
+  assert.equal(ds.onChoice, prev);
+});
+
+test('VSL dialogue_choice resolves -1 when dialogue closes without a choice', async () => {
+  global.window = global.window || {};
+  global.window.LogicRuntime = class {
+    constructor(g, e) { this.game = g; this.entity = e; }
+    showDialogue() {}
+  };
+  const ds = { active: true, onChoice: null };
+  const vsl = new VisualScriptEngine({ player: {}, dialogueSystem: ds });
+  const ctx = { graph: { nodes: [], wires: [] }, node: { id: 'c2', type: 'dialogue_choice', data: { options: 'Yes,No' } }, entity: { id: 'e5' }, memory: {}, depth: 0 };
+  const pending = vsl.nodeRegistry['dialogue_choice'](ctx);
+  ds.active = false;
+  assert.equal(await pending, -1);
+  assert.equal(ds.onChoice, null);
+});
+
 test('VSL update skips scripts not subscribed to tick', async () => {
   global.window = global.window || {};
   global.window.LogicRuntime = class { constructor(g, e) {} };

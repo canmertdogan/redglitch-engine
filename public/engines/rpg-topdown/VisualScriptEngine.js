@@ -295,18 +295,55 @@ export class VisualScriptEngine {
             'dialogue_choice': async (ctx) => {
                 const options = (this.resolveInput(ctx, 'options') || 'Yes,No').split(',').map(s => s.trim());
                 api(ctx).showDialogue('Choose:', null, options);
-                if (this.game?.dialogueSystem) {
-                    return new Promise(resolve => { this.game.dialogueSystem.onChoice = (idx) => resolve(parseInt(idx) || 0); });
-                }
-                return 0;
+                const ds = this.game?.dialogueSystem;
+                if (!ds) return 0;
+                return new Promise(resolve => {
+                    let done = false;
+                    const finalize = (val) => {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        // Restore any previously registered handler instead of
+                        // clobbering it (concurrent choice nodes must not
+                        // overwrite each other's resolver).
+                        ds.onChoice = prev || null;
+                        resolve(val);
+                    };
+                    // Chain onto an existing onChoice so we don't lose it.
+                    const prev = ds.onChoice;
+                    ds.onChoice = (idx) => {
+                        if (prev) { try { prev(idx); } catch (_) {} }
+                        finalize(parseInt(idx) || 0);
+                    };
+                    // Safety timeout so a dismissed/never-shown dialogue can't hang.
+                    const timer = setTimeout(() => finalize(-1), 30000);
+                    // Resolve if the dialogue closes without a choice.
+                    let wasActive = ds.active;
+                    const watchClose = () => {
+                        if (done) return;
+                        const nowActive = ds.active;
+                        if (wasActive && !nowActive) return finalize(-1);
+                        wasActive = nowActive;
+                        setTimeout(watchClose, 100);
+                    };
+                    watchClose();
+                });
             },
             'dialogue_wait': async () => {
-                if (this.game?.dialogueSystem?.active) {
-                    await new Promise(resolve => {
-                        const check = () => { if (!this.game?.dialogueSystem?.active) resolve(); else setTimeout(check, 100); };
-                        check();
-                    });
-                }
+                const ds = this.game?.dialogueSystem;
+                if (!ds?.active) return;
+                await new Promise(resolve => {
+                    let done = false;
+                    const finish = () => { if (done) return; done = true; clearTimeout(timer); resolve(); };
+                    // Safety timeout so a dialogue that never closes can't hang.
+                    const timer = setTimeout(finish, 60000);
+                    const check = () => {
+                        if (done) return;
+                        if (!ds.active) return finish();
+                        setTimeout(check, 100);
+                    };
+                    check();
+                });
             },
             'dialogue_close': (ctx) => { if (this.game?.dialogueSystem?.hide) this.game.dialogueSystem.hide(); },
 

@@ -96,3 +96,8 @@ __manual_test:unified-3d/editor/ShaderEditorUI.js
 __manual_test:unified-3d/editor/TerrainEditorPanel.js
 __manual_test:unified-3d/editor/TopDownEditorPanel.js
 __manual_test:unified-3d/editor/panels/PropertiesPanel.js
+
+# VisualScriptEngine dialogue_choice hardening (2026-12-11): chain/restore
+# onChoice, 30s timeout + close-watch resolve, dialogue_wait 60s timeout
+One:rpg-topdown/VisualScriptEngine.js
+__manual_test:rpg-topdown/VisualScriptEngine.js
