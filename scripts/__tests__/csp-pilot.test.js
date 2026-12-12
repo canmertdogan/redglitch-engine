@@ -206,20 +206,30 @@ test('securityHeaders: strict script CSP covers every migrated page', () => {
     assert.match(cspFor('/unmigrated-nonexistent.html'), /script-src[^;]*'unsafe-inline'/, 'unmigrated pages keep default until extracted');
 });
 
-test('editor3d importmap hash matches its exact bytes (meta + header)', () => {
-    const crypto = require('node:crypto');
-    const html = fs.readFileSync(path.join(ROOT, 'public/editor3d.html'), 'utf8');
-    const m = html.match(/<script type="importmap">(.*?)<\/script>/s);
-    assert.ok(m, 'editor3d importmap present');
-    const hash = `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`;
-    const meta = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/i);
-    assert.ok(meta && meta[1].includes(hash), `meta CSP pins importmap hash ${hash}`);
-    const { securityHeaders } = require(path.join(ROOT, 'server/middleware/logging.js'));
-    const headers = {};
-    securityHeaders({ path: '/editor3d.html' }, { setHeader(n, v) { headers[n] = v; } }, () => {});
-    assert.ok((headers['Content-Security-Policy'] || '').includes(hash), 'header CSP pins importmap hash');
-    assert.doesNotMatch((headers['Content-Security-Policy'] || '').match(/script-src[^;]*/)?.[0] || '', /'unsafe-inline'/,
-        'editor3d script-src must stay strict (hash only, no unsafe-inline)');
+for (const page of ['editor3d.html', 'campaign_runtime.html']) {
+    test(`${page} importmap hash matches its exact bytes (meta + header)`, () => {
+        const crypto = require('node:crypto');
+        const html = fs.readFileSync(path.join(ROOT, 'public', page), 'utf8');
+        const m = html.match(/<script type="importmap">(.*?)<\/script>/s);
+        assert.ok(m, `${page} importmap present`);
+        const hash = `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`;
+        const meta = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/i);
+        assert.ok(meta && meta[1].includes(hash), `meta CSP pins importmap hash ${hash}`);
+        const { securityHeaders } = require(path.join(ROOT, 'server/middleware/logging.js'));
+        const headers = {};
+        securityHeaders({ path: '/' + page }, { setHeader(n, v) { headers[n] = v; } }, () => {});
+        assert.ok((headers['Content-Security-Policy'] || '').includes(hash), 'header CSP pins importmap hash');
+        assert.doesNotMatch((headers['Content-Security-Policy'] || '').match(/script-src[^;]*/)?.[0] || '', /'unsafe-inline'/,
+            `${page} script-src must stay strict (hash only, no unsafe-inline)`);
+    });
+}
+
+test('platformer_editor-b.js (ES module) loads with type="module"', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'public/platformer_editor.html'), 'utf8');
+    assert.match(html, /<script type="module" src="platformer_editor-b\.js"><\/script>/,
+        'platformer_editor-b.js uses import{} and must load as a module');
+    const code = fs.readFileSync(path.join(ROOT, 'public/platformer_editor-b.js'), 'utf8');
+    assert.match(code, /^\s*import\s/m, 'platformer_editor-b.js should still be an ES module');
 });
 
 test('generated dynamic controls do not interpolate values into inline handlers', () => {

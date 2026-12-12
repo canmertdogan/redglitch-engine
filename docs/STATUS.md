@@ -14,7 +14,7 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   `server/routes/__tests__/levels.test.js`, and
   `public/engines/__tests__/shared/LevelFormat.test.js`.
 - Existing suites: `npm run test:ai` (88), `npm run test:server` (102),
-  `npm run test:engines` (514, incl. tracked-level, backend-runner, and
+  `npm run test:engines` (516, incl. tracked-level, backend-runner, and
   CSP-pilot tests), `npm run test:studio` (67), `npm run tools:audit`.
 - Security residuals: shared loopback-origin helper
   (`isAllowedLoopbackOrigin`/`hasLoopbackHost`) used by the mutation guard,
@@ -45,8 +45,9 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   **blocking** (lightweight deps, Python 3.11) after the local venv rebuild
   verified the same dep set green (`npm run test:backend`, 3 passed via
   `scripts/test-backend.js`; backend heavy ML imports are lazy since
-  Wave‑2 Slice A). The Electron `smoke` job remains informational
-  (`continue-on-error`) until stabilized.
+  Wave‑2 Slice A). The Electron `smoke` job was informational until
+  2026-12-12, then promoted to blocking after a clean 44-page local run
+  (see Confirmed open work → Electron smoke).
 - CSP pilot (enforced): `/campaign_runtime.html` runs
   `script-src 'self' blob:` in both meta and server header — inline script
   extracted to `public/campaign_runtime.js`, styles to
@@ -124,8 +125,18 @@ Historical audits live in `docs/archive/`; the detailed 2026-11-05 register is
   dir missing until first sync. `npx cap sync android` then succeeds
   (139MB web assets copied to `android/app/src/main/assets/public`, 2
   plugins detected: filesystem + preferences; all sync output is
-  gitignored, tree stays clean). A full Gradle APK build was not run
-  (needs Android SDK/JDK verification) — still manual artifact QA.
+  gitignored, tree stays clean). Full Gradle debug build verified locally
+  (`:app:assembleDebug` BUILD SUCCESSFUL, 54MB `app-debug.apk`) using
+  Android Studio's bundled JBR 21 + SDK platform/build-tools 36
+  (`android/local.properties` is gitignored; `gradlew` exec bit restored
+  in git). Release signing/install-on-device remains manual artifact QA.
+- Electron smoke promoted to blocking CI (2026-12-12): full local run
+  0 FAIL / 3 WARN / 41 OK over 44 pages; the two real WARNs were fixed
+  (campaign_runtime importmap now hash-pinned in meta + header like
+  editor3d — it was silently blocked by strict CSP; platformer_editor-b.js
+  now loads with `type="module"`). `--ci` gates only registered-tool FAILs;
+  the remaining prefab WARN is the expected optional `/api/prefabs` probe
+  404 (no such route; React editor falls back to the IDE file list).
 - Reconciliation (2026-12-12): problems.md §4.8 external `JSON.parse` rows
   verified guarded in current code (AchievementSystem localStorage parses,
   EventBus WebSocket parse, DialogueSystem saved-db parse, MaterialSystem

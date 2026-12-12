@@ -52,12 +52,13 @@ jobs:
       - run: npm ci
       - run: npm run studio:build
 
-  # Informational until stabilized: loads every user-visible Studio tool in
+  # Blocking since 2026-12-12: loads every user-visible Studio tool in
   # headless Electron and fails only on hard failures (crash / ERR_FAILED /
-  # blank page). Never blocks merges (continue-on-error).
+  # blank page) in registered tools (--ci mode). Local full run verified
+  # 0 FAIL / 44 pages before promotion; WARNs (console errors, failed
+  # requests) stay informational.
   smoke:
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       SMOKE_NO_SANDBOX: '1'
     steps:

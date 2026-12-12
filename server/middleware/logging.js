@@ -22,12 +22,16 @@ const STRICT_SCRIPT_CSP_PAGES = new Set([
 ]);
 const STRICT_SCRIPT_CSP =
     "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
-// editor3d keeps an inline importmap (three / three-mesh-bvh / three-bvh-csg
-// bare specifiers). Its exact bytes are pinned by hash — any edit to the
-// importmap must recompute this (scripts/__tests__/csp-pilot.test.js does).
-const EDITOR3D_IMPORTMAP_HASH = "'sha256-aDk+E5JRRlo7HMc0wEdm+3DC/HNs+T8EcFGU6d+PM5s='";
-const STRICT_SCRIPT_CSP_WITH_HASH = STRICT_SCRIPT_CSP.replace(
-    "script-src 'self' blob:;", `script-src 'self' blob: ${EDITOR3D_IMPORTMAP_HASH};`);
+// editor3d + campaign_runtime keep an inline importmap (bare specifiers).
+// Their exact bytes are pinned by hash — any edit to an importmap must
+// recompute its hash (scripts/__tests__/csp-pilot.test.js does).
+const IMPORTMAP_HASH_BY_PAGE = new Map([
+    ['/editor3d.html', "'sha256-aDk+E5JRRlo7HMc0wEdm+3DC/HNs+T8EcFGU6d+PM5s='"],
+    ['/campaign_runtime.html', "'sha256-Jx1ejgxot5Klgl3PqBemKvZK0YsbwVu3NPxx8+41dCw='"],
+]);
+function strictCspWithHash(hash) {
+    return STRICT_SCRIPT_CSP.replace("script-src 'self' blob:;", `script-src 'self' blob: ${hash};`);
+}
 
 function securityHeaders(req, res, next) {
     res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -36,8 +40,9 @@ function securityHeaders(req, res, next) {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'no-referrer');
     const pathOnly = String((req && req.path) || '').split('?')[0];
-    const csp = pathOnly === '/editor3d.html'
-        ? STRICT_SCRIPT_CSP_WITH_HASH
+    const importmapHash = IMPORTMAP_HASH_BY_PAGE.get(pathOnly);
+    const csp = importmapHash
+        ? strictCspWithHash(importmapHash)
         : STRICT_SCRIPT_CSP_PAGES.has(pathOnly)
             ? STRICT_SCRIPT_CSP
             : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; worker-src 'self' blob:";
